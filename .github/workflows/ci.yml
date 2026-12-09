@@ -5,6 +5,10 @@ on:
   pull_request:
   workflow_dispatch:
 
+defaults:
+  run:
+    shell: bash
+
 permissions:
   contents: read
 
@@ -135,7 +139,7 @@ jobs:
       - name: Servir o site
         run: |
           python3 -m http.server 8080 --directory dist &
-          for i in $(seq 1 20); do curl -fsS http://localhost:8080/ > /dev/null && break; sleep 1; done
+          curl --fail --silent --show-error --retry 10 --retry-connrefused --retry-delay 1 http://localhost:8080/ -o /dev/null
       - name: ZAP baseline
         run: |
           mkdir -p reports/zap && cp .zap/rules.tsv reports/zap/ && chmod -R 777 reports/zap
@@ -173,3 +177,25 @@ jobs:
             sleep 10
           done
           echo "O site publicado não corresponde ao commit ${{ github.sha }}"; exit 1
+
+  observabilidade:
+    name: Painel de observabilidade
+    if: always() && !cancelled()
+    needs: [lint, test, build, sast, dast, ai-gate, deploy]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Medir etapas desta tentativa
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p reports
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" | jq '{jobs: [.[].jobs[]]}' > reports/etapas.json
+          node scripts/painel-ci.js reports/etapas.json "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" | tee reports/painel.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: observabilidade
+          path: reports/

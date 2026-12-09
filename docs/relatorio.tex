@@ -1,0 +1,33 @@
+\documentclass[conference,a4paper]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{hyperref}
+\renewcommand{\abstractname}{Resumo}
+\begin{document}
+\title{ReservaStudy: validação e observabilidade da entrega de um protótipo de reservas}
+\author{\IEEEauthorblockN{José Baptista e Rafael Vicente}\IEEEauthorblockA{Universidade da Beira Interior, Covilhã, Portugal}}
+\maketitle
+\begin{abstract}
+Estudámos a entrega contínua de um protótipo de reserva de salas com validação automática e revisão assistida por IA. Numa publicação bem-sucedida, o gate de IA durou 158 segundos e foi a única dependência pendente do deploy nos últimos 81 segundos de validação. Um ensaio anterior ilustra como duas decisões individuais favoráveis podem produzir um bloqueio agregado. Relacionamos estes resultados com decisões de arquitetura e limites da experiência.
+\end{abstract}
+\section{Objetivo e arquitetura}
+O estudante escolhe sala, data e intervalo, recebe confirmação ou indicação de conflito e pode cancelar. A interface e a persistência local estão separadas das funções de domínio que validam horários e sobreposições. O alojamento estático simplifica a entrega e permite testar estas regras isoladamente. Duas pessoas em navegadores diferentes, contudo, não partilham a mesma agenda. Uma implantação para utilização institucional exigiria armazenamento transacional partilhado e controlo de acesso.
+\section{Método}
+O GitHub Actions executa ESLint, testes Node, auditoria de dependências e análise estática. Após os testes, o artefacto estático é construído e servido localmente para o ZAP baseline. A publicação da main depende da construção, dos controlos de segurança e do gate de IA. O deploy verifica o SHA publicado em version.json. Recolhemos os instantes de início e fim dos jobs de uma execução completa~\cite{ci}. Medimos a diferença entre as duas últimas dependências diretas a terminar. Esta métrica quantifica quanto se poderia poupar nesta execução se a última etapa terminasse mais cedo, mantendo as restantes fixas.
+\section{Resultados}
+\begin{table}[ht]\centering\caption{Duração dos jobs na execução de referência}
+\begin{tabular}{lr}\hline Etapa & Segundos \\ \hline
+ESLint / testes & 10 / 19 \\ SAST / build & 23 / 8 \\ DAST / revisão por IA & 66 / 158 \\ Publicação e confirmação & 18 \\ \hline\end{tabular}\end{table}
+Entre o início do primeiro job e o fim do deploy decorreram 204 segundos. As etapas sobrepõem-se. O DAST terminou às 18:34:09 UTC e o gate de IA às 18:35:30. Os 81 segundos de diferença representam 45\% do intervalo de 180 segundos até os gates estarem prontos. Assim, acelerar apenas a construção de oito segundos teria impacto limitado neste cenário. O painel por tentativa sinaliza diferenças a partir de 30 segundos, identifica dependências falhadas ou omitidas e preserva o JSON dos jobs. Uma execução isolada não permite estimar percentis nem atribuir toda a espera ao fornecedor de IA.
+\section{Avaliação crítica da IA}
+A configuração 1.3.0 seleciona Gemini, temperatura zero e duas avaliações das mesmas entradas. O relatório identifica prompt, configuração, código e modelo efetivo. No ensaio bloqueado~\cite{falha}, o modelo alternativo foi usado após erros do fornecedor. Ambas as decisões individuais foram favoráveis, mas a concordância dos conjuntos de alertas foi de 50\%, inferior ao limiar de 80\%. A revisão do PR~\cite{pr} distinguiu diferenças em avisos informativos de instabilidade em achados bloqueantes. A política atual bloqueia divergência de decisões, modelos diferentes ou concordância insuficiente em alertas altos/críticos. A execução posterior da main passou. Concordância mede estabilidade, sem provar correção; testes e revisão humana continuam necessários.
+\section{Melhorias e limites}
+Na revisão do workflow identificámos que o sucesso do comando que grava o log podia ocultar a falha do processo de testes. O uso explícito de Bash com pipefail no Actions propaga o erro. A verificação de prontidão do servidor também passou a devolver erro ao esgotar tentativas. No ensaio local do conjunto original passaram os 31 testes, com 95,60\% de cobertura de linhas, 93,18\% dos ramos e 100\% das funções nos módulos medidos. Estes valores não avaliam a experiência completa de utilização nem demonstram a disponibilidade do fornecedor. O painel permite comparar execuções futuras sob condições equivalentes.
+\section{Organização e conclusão}
+O contrato alterna o papel de Product Owner entre Rafael (sprints ímpares) e José (pares). O Jira documenta a review e a retrospetiva do primeiro sprint e a ação de antecipar os pushes. O índice de entrega distingue as atas existentes dos incrementos rastreáveis em Git. A principal lição técnica foi medir a espera entre dependências e preservar a diferença entre uma decisão de IA estável e uma decisão correta.
+\begin{thebibliography}{3}
+\bibitem{ci} ReservaStudy, execução da main. \url{https://github.com/ZeZe2004/reservastudy/actions/runs/44370821461}
+\bibitem{falha} ReservaStudy, ensaio de estabilidade. \url{https://github.com/ZeZe2004/reservastudy/actions/runs/44365648485}
+\bibitem{pr} ReservaStudy, revisão dos gates. \url{https://github.com/ZeZe2004/reservastudy/pull/1}
+\end{thebibliography}
+\end{document}

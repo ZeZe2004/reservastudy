@@ -52,6 +52,9 @@ async function perguntar(prompt) {
       const { estado, tipo, corpo } = await pedido(modelo, prompt, token);
       if (estado === 200 && tipo.includes("json")) {
         const dados = JSON.parse(corpo);
+        if (dados.choices[0]?.finish_reason === "length") {
+          throw new Error("Resposta da IA truncada pelo limite de tokens; análise incompleta.");
+        }
         return {
           json: extrairJson(dados.choices[0].message.content),
           modeloUsado: dados.model || modelo,
