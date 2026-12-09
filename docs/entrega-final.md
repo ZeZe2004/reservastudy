@@ -29,3 +29,7 @@
 | 5 | Rafael Vicente | XOG-18 e XOG-22 a XOG-24. Demonstração, relatório IEEE e consolidação das evidências. |
 
 O [contrato](contrato-equipa.md) e [XOG-8](https://ubi-team-jjr.atlassian.net/browse/XOG-8) registam a rotação e a assinatura pelos dois membros. [XOG-10](https://ubi-team-jjr.atlassian.net/browse/XOG-10) comprova as cerimónias do primeiro sprint. Para completar a verificação de XOG-24, faltam atas ou registos equivalentes das reviews/retros posteriores e confirmação do exercício dos papéis. Os commits comprovam incrementos técnicos.
+
+## Verificação do incremento
+
+No PR desta entrega, a auditoria detetou uma dependência vulnerável. A atualização de cross-spawn de 7.0.6 para 7.1.2 eliminou o aviso e o SAST passou. A revisão por IA devolveu texto livre numa resposta à configuração 1.3.0; a versão 1.3.1 solicita um objeto JSON também no protocolo da API. A validação do conteúdo e os limiares continuam ativos. [Execução que revelou o problema de formato](https://github.com/ZeZe2004/reservastudy/actions/runs/48327343694).
