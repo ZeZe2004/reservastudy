@@ -20,3 +20,11 @@ Cada push corre lint, testes com cobertura, SAST (Semgrep e npm audit), build, D
 - [Sprint 1](docs/sprint-1.md) · [Sprint 2](docs/sprint-2.md) · [Sprint 3](docs/sprint-3.md)
 - [Contrato de equipa](docs/contrato-equipa.md)
 - [Backlog do Sprint 1](docs/sprint-1-backlog.csv)
+
+## Observabilidade e entrega final
+
+O resumo do workflow CI/CD apresenta as durações por etapa e identifica a última dependência do deploy. O artefacto `observabilidade` conserva os dados por tentativa.
+
+- [Painel de uma execução real](docs/painel-referencia.md)
+- [Guião de demonstração e evidências dos sprints](docs/entrega-final.md)
+- [Relatório IEEE](docs/relatorio.pdf) e [fonte LaTeX](docs/relatorio.tex)
