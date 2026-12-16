@@ -1,92 +1,100 @@
 <!doctype html>
 <html lang="pt-PT">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#ffffff">
-    <meta name="description" content="Protótipo de reservas de salas de estudo, desenvolvido para o Sprint 1.">
-    <title>ReservaStudy — salas de estudo</title>
-    <link rel="stylesheet" href="src/styles.css">
-    <script src="src/booking-domain.js" defer></script>
-    <script src="src/app.js" defer></script>
-  </head>
-  <body>
-    <header class="topbar">
-      <a class="brand" href="#" aria-label="ReservaStudy, início">
-        <span>ReservaStudy</span>
-      </a>
-    </header>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f8f6">
+  <meta name="description" content="ReservaStudy — reserva de salas de estudo e painel de administração (demonstração local).">
+  <title>ReservaStudy — Salas de estudo</title>
+  <link rel="stylesheet" href="src/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <div class="brand-wrap">
+        <div class="brand-mark" aria-hidden="true"></div>
+        <div class="brand-title"><strong>ReservaStudy</strong><span>Reservas de salas de estudo</span></div>
+      </div>
+      <div hidden id="account-bar" class="nav-wrap" aria-label="Alternar entre as visões da aplicação">
+        <span class="account-line" id="account-label"></span><nav class="view-nav" aria-label="Modo da aplicação">
+          <button type="button" id="nav-student" class="nav-button is-current" aria-pressed="true">Estudante</button>
+          <button type="button" id="nav-admin" class="nav-button" aria-pressed="false">Administração</button>
+        </nav><button id="logout" class="button button-secondary" type="button">Sair</button>
+      </div>
+    </div>
+  </header>
 
-    <main class="page-shell">
-      <section class="intro" aria-labelledby="page-title">
-        <div class="intro-copy">
-          <h1 id="page-title">Reservar sala de estudo</h1>
-          <p class="intro-text">Escolhe uma sala e indica o horário que pretendes reservar.</p>
-        </div>
-      </section>
+  <main class="shell main-shell">
+    <section class="panel auth-panel" id="auth-view">
+<h1 id="auth-title">Iniciar sessão</h1>
+<form id="auth-form">
+<label id="name-field" class="field" hidden>Nome<input id="account-name" maxlength="80" autocomplete="name"></label>
+<label class="field">Email<input id="account-email" type="email" required autocomplete="username"></label>
+<label class="field">Palavra-passe<input id="account-password" type="password" maxlength="256" required autocomplete="current-password"></label>
+<p id="auth-message" role="status"></p><button id="auth-submit" class="button button-primary">Entrar</button></form>
+<button class="button button-ghost auth-switch" id="auth-switch">Criar conta de estudante</button></section>
+<section hidden id="student-view" aria-labelledby="student-title">
+      <div class="page-heading">
+        <h1 id="student-title">Reservar uma sala</h1>
+        <p class="page-hours">Horário das salas: 08:00–21:00</p>
+      </div>
 
-      <section class="booking-layout" aria-label="Reservar uma sala">
-        <div class="booking-main">
-          <div class="section-heading">
-            <div>
-              <p class="eyebrow">PASSO 1</p>
-              <h2>Escolhe uma sala</h2>
-            </div>
-            <p class="muted">Escolhe uma opção</p>
-          </div>
+      <div class="booking-layout">
+        <div class="booking-main panel">
+          <h2>Escolhe uma sala</h2>
           <div id="room-list" class="room-list" role="group" aria-label="Salas de estudo"></div>
-
           <form id="booking-form" class="booking-form" novalidate>
-            <div class="section-heading form-heading">
-              <div>
-                <p class="eyebrow">PASSO 2</p>
-                <h2>Define o teu horário</h2>
-              </div>
-            </div>
+            <h2>Dados da reserva</h2>
             <div class="form-grid">
-              <label class="field field-wide">
-                <span>O teu nome</span>
-                <input id="student-name" name="name" autocomplete="name" maxlength="80" placeholder="Ex.: Ana Silva" required>
-              </label>
-              <label class="field">
-                <span>Data</span>
-                <input id="booking-date" name="date" type="date" required>
-              </label>
+              <label class="field field-wide"><span>Nome do estudante</span><input readonly id="student-name" type="text" autocomplete="name" maxlength="80" placeholder="Ex.: Ana Silva" required></label>
+              <label class="field"><span>Data da reserva</span><input id="booking-date" type="date" required></label>
               <div class="time-fields">
-                <label class="field">
-                  <span>Início</span>
-                  <input id="start-time" name="start" type="time" value="14:00" required>
-                </label>
-                <label class="field">
-                  <span>Fim</span>
-                  <input id="end-time" name="end" type="time" value="15:00" required>
-                </label>
+                <label class="field"><span>Hora de início</span><input id="start-time" type="time" value="14:00" required></label>
+                <label class="field"><span>Hora de fim</span><input id="end-time" type="time" value="15:00" required></label>
               </div>
             </div>
             <p id="form-message" class="form-message" aria-live="polite"></p>
-            <button class="button button-primary" type="submit">
-              Reservar sala <span aria-hidden="true">→</span>
-            </button>
-            <p class="form-footnote">Horário de funcionamento: 08:00–21:00 · Reservas guardadas neste dispositivo.</p>
+            <button class="button button-primary button-full" type="submit">Confirmar reserva <span aria-hidden="true">&#10003;</span></button>
+            <div class="availability-strip"><span id="availability-text" role="status"></span></div>
           </form>
         </div>
-
-        <aside class="schedule-panel" aria-labelledby="schedule-title">
-          <div class="schedule-header">
-            <div>
-              <p class="eyebrow">O TEU DIA</p>
-              <h2 id="schedule-title">Reservas</h2>
-            </div>
-            <span id="reservation-count" class="count-badge">0</span>
-          </div>
-          <label class="field schedule-date">
-            <span>Ver outro dia</span>
-            <input id="schedule-date" type="date" aria-label="Ver reservas de outra data">
-          </label>
+        <aside class="schedule-panel panel" aria-labelledby="schedule-title">
+          <div class="section-heading"><h2 id="schedule-title">As minhas reservas</h2><span id="reservation-count" class="count-badge">0</span></div>
+          <label class="field schedule-date"><span>Data a consultar</span><input id="schedule-date" type="date"></label>
           <div id="reservation-list" class="reservation-list" aria-live="polite"></div>
-          <p class="demo-note">Dados de exemplo para demonstração.</p>
-        </aside>
+        <details class="account-code"><summary>Dados da conta</summary><span id="account-code"></span></details></aside>
+      </div>
+    </section>
+
+    <section id="admin-view" aria-labelledby="admin-title" hidden>
+      <div class="admin-hero">
+        <h1 id="admin-title">Gestão de reservas</h1>
+        <button class="button button-primary" type="button" id="admin-new-booking">+ Nova reserva</button>
+      </div>
+      <div class="section-heading metrics-heading"><h2>Resumo</h2><span id="dashboard-date" class="heading-label"></span></div>
+      <div class="stats-grid">
+        <article class="stat-card"><div class="stat-top"><span>Reservas ativas</span><span class="stat-icon icon-green">▣</span></div><strong id="stat-active">0</strong><span class="stat-description">Em todas as datas</span></article>
+        <article class="stat-card"><div class="stat-top"><span>Reservas de hoje</span><span class="stat-icon icon-blue">◷</span></div><strong id="stat-today">0</strong><span class="stat-description">Confirmadas para hoje</span></article>
+        <article class="stat-card"><div class="stat-top"><span>Salas utilizadas</span><span class="stat-icon icon-amber">▤</span></div><strong id="stat-rooms">0/4</strong><span class="stat-description">Com reservas hoje</span></article>
+        <article class="stat-card"><div class="stat-top"><span>Cancelamentos</span><span class="stat-icon icon-red">×</span></div><strong id="stat-cancelled">0</strong><span class="stat-description">Em todas as datas</span></article>
+      </div>
+      <div class="admin-content-grid">
+        <section class="panel occupancy-panel" aria-labelledby="occupancy-title"><h2 id="occupancy-title">Ocupação das salas</h2><p class="occupancy-description">Percentagem do horário de funcionamento já reservada. Dados de <strong id="admin-day-caption">hoje</strong>.</p><div id="room-usage" class="usage-list"></div></section>
+      </div>
+      <section class="panel records-panel" aria-labelledby="records-title">
+        <div class="records-title-row"><div><h2 id="records-title">Todas as reservas</h2><p class="subtle-text" id="admin-table-count">0 reservas encontradas</p></div><button id="admin-export" type="button" class="button button-secondary">Exportar CSV</button></div>
+        <div class="filters-row"><label class="filter-search"><span class="sr-only">Pesquisar reservas</span><input id="admin-search" type="search" placeholder="⌕  Pesquisar por nome ou código..."></label><label><span class="sr-only">Filtrar por sala</span><select id="admin-filter-room"><option value="">Todas as salas</option></select></label><label><span class="sr-only">Filtrar por estado</span><select id="admin-filter-status"><option value="">Todos os estados</option><option value="booked">Ativas</option><option value="cancelled">Canceladas</option></select></label><label><span class="sr-only">Filtrar por data</span><input id="admin-filter-date" type="date" aria-label="Filtrar por data"></label><button type="button" id="admin-filter-reset" class="button button-ghost">Limpar</button></div>
+        <div class="table-scroll"><table class="reservations-table"><thead><tr><th>Estudante</th><th>Sala</th><th>Data</th><th>Horário</th><th>Estado</th><th>Ações</th></tr></thead><tbody id="admin-table-body"></tbody></table></div>
+        <p id="admin-message" class="admin-message" aria-live="polite"></p>
       </section>
-    </main>
-  </body>
+    </section>
+  </main>
+
+  <footer class="footer"><div class="shell footer-inner"><div><strong>ReservaStudy</strong> <span>© 2026 · Projeto académico X-Ops</span></div></div></footer>
+
+  <dialog id="edit-dialog" class="edit-dialog" aria-labelledby="edit-title"><form id="edit-form" class="edit-dialog-form"><div class="edit-dialog-top"><div><p class="step-label">ADMINISTRAÇÃO</p><h2 id="edit-title">Editar reserva</h2></div><button id="edit-cancel" type="button" class="dialog-close" aria-label="Fechar janela">×</button></div><input type="hidden" id="edit-id"><div class="form-grid"><label class="field field-wide"><span>Estudante</span><input id="edit-name" type="text" maxlength="80" required></label><label class="field"><span>Sala</span><select id="edit-room" required></select></label><label class="field"><span>Data</span><input id="edit-date" type="date" required></label><label class="field"><span>Início</span><input id="edit-start" type="time" required></label><label class="field"><span>Fim</span><input id="edit-end" type="time" required></label></div><p id="edit-error" class="form-message is-error" aria-live="polite"></p><button class="button button-primary button-full" type="submit">Guardar alterações</button></form></dialog>
+  
+  
+  
+<script src="src/booking-domain.js"></script><script src="src/admin-domain.js"></script><script src="src/app.js"></script></body>
 </html>

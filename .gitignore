@@ -4,3 +4,6 @@ dist/
 reports/
 .DS_Store
 Thumbs.db
+
+data/
+runtime/
