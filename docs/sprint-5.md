@@ -120,6 +120,20 @@ O modelo, a temperatura, as duas execuções e os limiares de decisão e de conc
 
 Cobertura local: 96% das linhas, 94% dos ramos e 98% das funções nos módulos medidos.
 
+## Resultados no GitHub
+
+| Execução | Resultado |
+|---|---|
+| [#45](https://github.com/ZeZe2004/reservastudy/actions/runs/49833266548) | Primeira execução com o servidor. Lint, testes, SAST, build e DAST passaram; o gate de IA falhou com uma resposta vazia do fornecedor (AF-14) e o deploy não correu. |
+| [#48](https://github.com/ZeZe2004/reservastudy/actions/runs/49836259792) | Tudo verde em 7 min 49 s. Gate de IA APROVADO nas duas execuções (o job só passa com decisão estável). |
+| [Execuções da `main`](https://github.com/ZeZe2004/reservastudy/actions/workflows/ci.yml?query=branch%3Amain) | Incluem o deploy da imagem no GHCR e a verificação depois de a descarregar. |
+
+Na execução #48:
+
+- **Code smells (IA):** cinco sugestões, nenhuma bloqueante. Quatro *Long Method* (o tratamento de autenticação e a função de reservas em `server/app.js`, `getStats` em `src/admin-domain.js` e `submitBooking` em `src/app.js`) e um *Magic Numbers* (códigos de estado e mensagens de erro em `server/app.js`).
+- **Painel de observabilidade:** o gate de IA foi o gargalo (302 s) e o deploy esperou 163 s só por ele, 51% do tempo até os gates ficarem prontos. O DAST demorou 118 s face a uma mediana histórica de 70 s e foi assinalado como anomalia.
+- **Alertas da IA:** relacionaram o gargalo com a dependência síncrona de um serviço de IA externo no caminho crítico do deploy, e a anomalia do DAST com a variabilidade de um ambiente partilhado.
+
 ## Revisão e retrospetiva
 
 A revisão e a retrospetiva do Sprint 5 estão registadas no Jira.
