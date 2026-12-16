@@ -1,37 +1,70 @@
-# ReservaStudy — demonstração e evidências dos Sprints 4 e 5
+# ReservaStudy — entrega final e guião de demonstração
 
-## Guião de demonstração (5 minutos)
+## Onde está cada coisa
+
+| Para mostrar | Onde | Como |
+|---|---|---|
+| Aplicação a funcionar | `ABRIR_DEMO.cmd` | Arranca o servidor local com a base de demonstração e abre o navegador. A janela mostra o email e a palavra-passe de administração desta sessão. |
+| Testes | `CORRER_TESTES.cmd` (ou `npm test`) e a pasta `tests/` | Corre os 59 testes e mostra a cobertura. No GitHub: job *Testes e cobertura* e artefacto `relatorio-testes`. |
+| Base de dados | `VER_BASE_DE_DADOS.cmd` (ou `npm run bd`); esquema em `server/store.js`; ficheiro `data/demonstracao.sqlite` | Mostra as tabelas, os utilizadores (sem palavras-passe), as sessões ativas e as reservas. |
+| Ligação ao GitHub e arranque do pipeline | [github.com/ZeZe2004/reservastudy](https://github.com/ZeZe2004/reservastudy) → *Actions* | Um `git push` (ou *Run workflow*) inicia o CI/CD em segundos. |
+| Pipelines | `.github/workflows/ci.yml`, `rollback.yml`, `ai-testes.yml` | *Actions → CI/CD* → abrir uma execução → grafo dos jobs. |
+| Gates de segurança | Jobs *SAST* e *DAST*; `.zap/rules.tsv`, `scripts/check-semgrep.js`, `scripts/check-zap.js` | Resumo da execução e artefactos `relatorio-sast` e `relatorio-dast`. |
+| IA | `ai-gate/` (configuração e prompts); jobs *Gate de IA*, *Code smells e refatoração (IA)* e *Painel de observabilidade* | Resumo da execução e artefactos `relatorio-ai-gate`, `relatorio-manutenibilidade` e `observabilidade`. |
+| Imagem entregue | *Packages* do repositório (`ghcr.io/zeze2004/reservastudy`) | `docker run -p 3000:3000 ghcr.io/zeze2004/reservastudy:latest` |
+| Scrum e Product Owner | Jira, [contrato](contrato-equipa.md) e documentos dos sprints [1](sprint-1.md), [2](sprint-2.md), [3](sprint-3.md), [4](sprint-4.md), [5](sprint-5.md) | — |
+
+## Guião de demonstração (cerca de 8 minutos)
 
 | Tempo | O que mostrar | Resultado a observar |
 |---|---|---|
-| 0:00–1:00 | Na app, escolher uma sala e uma data futura, criar uma reserva e repetir o intervalo. Depois cancelar a primeira. | Uma reserva aceite, a segunda recusada por conflito, intervalo libertado após cancelamento. |
-| 1:00–2:00 | Abrir a execução de referência, da análise estática ao deploy. Abrir o job de publicação. | O site entregue identifica o commit aprovado em version.json. |
-| 2:00–3:00 | Abrir o caso de divergência do gate e comparar com a execução aprovada. | Duas decisões individuais favoráveis não bastaram para publicar. Explicar a alteração da política de estabilidade. |
-| 3:00–4:00 | Mostrar o painel de referência e os tempos de fim do DAST e da IA. | O gate de IA foi a última dependência durante 81 segundos. Comparar com o painel da execução mais recente. |
-| 4:00–5:00 | Mostrar a alteração de shell em ci.yml e a lista de evidências no Jira. | Uma falha dos testes chega ao CI mesmo que tee tenha gravado o log. Identificar os limites do armazenamento local e da amostra de tempos. |
+| 0:00–1:30 | `ABRIR_DEMO.cmd`. Criar uma conta de estudante, reservar uma sala, tentar o mesmo intervalo noutra conta e cancelar a primeira reserva. Entrar como administração e mostrar o painel e a exportação CSV. | Reserva aceite, conflito recusado, intervalo libertado, gestão pela administração. |
+| 1:30–2:30 | `VER_BASE_DE_DADOS.cmd` com a demo aberta. | As reservas acabadas de criar estão na base SQLite; as palavras-passe e as sessões só existem como hash. |
+| 2:30–3:30 | `CORRER_TESTES.cmd`. | 59 testes a passar, incluindo a API real com uma base de dados temporária, e a tabela de cobertura. |
+| 3:30–5:00 | Fazer um `git push` (ver abaixo) e abrir *Actions*. | A execução *CI/CD* aparece logo; os jobs arrancam em paralelo segundo as dependências. |
+| 5:00–6:30 | Abrir uma execução já concluída da `main`: resumo do gate de IA (duas execuções e decisão), code smells sugeridos, DAST e SAST. | A IA aprova ou bloqueia com base em limiares versionados; as sugestões de refatoração não bloqueiam. |
+| 6:30–8:00 | Na mesma execução, o job *Deploy* e o *Painel de observabilidade*. Abrir *Packages*. | A imagem publicada confirma o commit e a base de dados; o painel mostra o gargalo, as anomalias e os alertas da IA. Falar do rollback. |
+
+O pipeline completo demora vários minutos (o gate de IA é a etapa mais longa). Na apresentação, mostra-se o arranque ao vivo e os resultados numa execução já concluída.
+
+### Fazer o push na demonstração
+
+Na pasta do projeto, num terminal:
+
+```powershell
+git switch -c demo/apresentacao
+```
+
+```powershell
+Add-Content README.md "`nDemonstração: $(Get-Date -Format 'dd/MM/yyyy HH:mm')"
+```
+
+```powershell
+git commit -am "Demonstração: alteração feita na apresentação"
+```
+
+```powershell
+git push -u origin demo/apresentacao
+```
+
+Num branch que não é a `main` corre tudo exceto o deploy. Sem alterar código: *Actions → CI/CD → Run workflow*.
 
 ## Evidência técnica
 
-- [Execução integral com deploy](https://github.com/ZeZe2004/reservastudy/actions/runs/44370821461), commit c9a796e. A página de resumo de cada nova execução apresenta o painel. O artefacto observabilidade contém a tabela e os dados de origem. Para reproduzir a medida de referência, passar o JSON dos jobs da execução e o URL ao script scripts/painel-ci.js.
-- [Painel de referência](painel-referencia.md). O alerta assinala uma diferença de pelo menos 30 s entre a última e a penúltima dependências diretas do deploy. É um limiar operacional escolhido para esta demo. Inclui diferenças de arranque e espera dos runners. Não mede latência da aplicação.
-- XOG-21. O shell bash explícito ativa pipefail no GitHub Actions. Antes, tee podia ocultar o código de saída dos testes. A espera pelo servidor do DAST também passa a falhar se a última tentativa de ligação falhar.
-- [Ensaio de IA bloqueado](https://github.com/ZeZe2004/reservastudy/actions/runs/44365648485). O registo de XOG-16 identifica duas decisões APROVADO com 50% de concordância, abaixo dos 80% então exigidos. O modelo alternativo foi gemini-3.5-flash-lite após respostas 503/429. Resultado agregado REVISAO_HUMANA. [Artefacto original](https://github.com/ZeZe2004/reservastudy/actions/runs/44365648485/artifacts/14455754475), sujeito à retenção do GitHub.
-- [Alteração e revisão](https://github.com/ZeZe2004/reservastudy/pull/1). A configuração 1.3.0 solicita gemini-3.8-flash, temperatura 0, top_p 1, até 4 000 tokens e duas execuções. Inputs, prompts, configuração e commit são identificados por hashes no relatório do gate. Divergência de decisão, modelo diferente ou concordância bloqueante inferior a 80% exige revisão. A concordância global continua disponível para inspeção. Falsos negativos partilhados pelos dois ensaios continuam possíveis. Exemplos de avisos revistos e decisões constam de [Sprint 3](sprint-3.md).
+- [Execução de referência com deploy](https://github.com/ZeZe2004/reservastudy/actions/runs/44370821461), commit `c9a796e`: o gate de IA foi a última dependência do deploy durante 81 s ([painel](painel-referencia.md)).
+- [Ensaio de IA bloqueado](https://github.com/ZeZe2004/reservastudy/actions/runs/44365648485): duas decisões APROVADO com 50% de concordância, abaixo dos 80% exigidos, depois de o modelo alternativo responder a erros 503/429. Resultado: REVISAO_HUMANA.
+- [Revisão da política de estabilidade](https://github.com/ZeZe2004/reservastudy/pull/1): diferenças em avisos informativos não bloqueiam; divergência de decisão, modelo diferente ou concordância bloqueante abaixo de 80% exigem revisão humana.
+- Configurações 1.3.1 e 1.3.2 do gate (JSON obrigatório e deteção de truncagem): ver [Sprint 4](sprint-4.md).
+- Servidor, base de dados, imagem Docker, DAST contra a aplicação real, deploy no GHCR, code smells e alertas com IA: ver [Sprint 5](sprint-5.md).
 
 ## Scrum e rotação de Product Owner
 
-| Sprint | PO acordado | Incremento e registo disponível |
+| Sprint | Product Owner | Incremento |
 |---|---|---|
-| 1 | Rafael Vicente | [Backlog e incremento](sprint-1.md). Review e retro de 29/10 com ambos presentes em XOG-10. Ação atribuída a José: fazer push diário com CI. |
-| 2 | José Baptista | [Pipeline, falhas e decisões](sprint-2.md). Campo de revisão e retro por preencher no registo do sprint. |
-| 3 | Rafael Vicente | [Ensaios e decisões de estabilidade](sprint-3.md). PR e CI em XOG-16. |
-| 4 | José Baptista | XOG-19 a XOG-21. Painel, medição da espera e propagação de falhas no CI. |
-| 5 | Rafael Vicente | XOG-18 e XOG-22 a XOG-24. Demonstração, relatório IEEE e consolidação das evidências. |
+| 1 | Rafael Vicente | [Protótipo, regras e CI inicial](sprint-1.md) |
+| 2 | José Baptista | [Pipeline CI/CD com SAST, DAST e deploy](sprint-2.md) |
+| 3 | Rafael Vicente | [Gate de IA e reprodutibilidade](sprint-3.md) |
+| 4 | José Baptista | [Observabilidade e propagação de falhas](sprint-4.md) |
+| 5 | Rafael Vicente | [Servidor, base de dados, contentor e IA na operação](sprint-5.md) |
 
-O [contrato](contrato-equipa.md) e [XOG-8](https://ubi-team-jjr.atlassian.net/browse/XOG-8) registam a rotação e a assinatura pelos dois membros. [XOG-10](https://ubi-team-jjr.atlassian.net/browse/XOG-10) comprova as cerimónias do primeiro sprint. Para completar a verificação de XOG-24, faltam atas ou registos equivalentes das reviews/retros posteriores e confirmação do exercício dos papéis. Os commits comprovam incrementos técnicos.
-
-## Verificação do incremento
-
-No PR desta entrega, a auditoria detetou uma dependência vulnerável. A atualização de cross-spawn de 7.0.6 para 7.1.2 eliminou o aviso e o SAST passou. A revisão por IA devolveu texto livre numa resposta à configuração 1.3.0; a versão 1.3.1 solicita um objeto JSON também no protocolo da API. A validação do conteúdo e os limiares continuam ativos. [Execução que revelou o problema de formato](https://github.com/ZeZe2004/reservastudy/actions/runs/48327343694).
-
-Em duas execuções com JSON solicitado, a resposta começou com um objeto, mas ficou incompleta. A versão 1.3.2 alarga o orçamento de resposta para 16 384 tokens e identifica explicitamente o fim por limite de comprimento. O workflow rejeita respostas parciais.
+A rotação está no [contrato de equipa](contrato-equipa.md) e em [XOG-8](https://ubi-team-jjr.atlassian.net/browse/XOG-8). O planeamento, os dailies, as revisões e as retrospetivas de cada sprint estão registados no Jira.

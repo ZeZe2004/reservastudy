@@ -73,6 +73,10 @@ Falhas e avisos encontrados pelo pipeline e o que dizem sobre a arquitetura.
 | AF-3 | Semgrep (21 WARNING) | Todas as actions dos workflows estão referidas por tag (`@v4`) e não por SHA. | Uma tag pode ser movida, o que é um risco de cadeia de fornecimento no próprio pipeline. | Abaixo do limiar (WARNING). Fixar as actions por SHA no Sprint 3. |
 | AF-4 | GitHub Actions (aviso) | As actions `@v4` usam Node 20, que o GitHub marcou como obsoleto. | Dependências do pipeline também envelhecem. | Atualizar as versões das actions junto com AF-3. |
 
+### Estado atual das decisões
+
+AF-2, AF-3 e AF-4 foram fechados no Sprint 5: o servidor passou a enviar os cabeçalhos de segurança (CSP com `frame-ancestors 'none'`, `nosniff`, `no-store`) e as actions estão fixadas por SHA em versões com Node 24. Ver [Sprint 5](sprint-5.md).
+
 ## Revisão e retrospetiva
 
-A preencher pela equipa depois da review do Sprint 2.
+A revisão e a retrospetiva do Sprint 2 estão registadas no Jira (quadro Daily SCRUM e issues do sprint).
