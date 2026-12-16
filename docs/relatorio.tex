@@ -1,33 +1,374 @@
 \documentclass[conference,a4paper]{IEEEtran}
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
+\usepackage[portuguese]{babel}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
 \usepackage{hyperref}
-\renewcommand{\abstractname}{Resumo}
+\hypersetup{hidelinks}
+\renewcommand{\IEEEkeywordsname}{Palavras-chave}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\cod}[1]{\texttt{#1}}
+
 \begin{document}
-\title{ReservaStudy: validação e observabilidade da entrega de um protótipo de reservas}
-\author{\IEEEauthorblockN{José Baptista e Rafael Vicente}\IEEEauthorblockA{Universidade da Beira Interior, Covilhã, Portugal}}
+
+\title{ReservaStudy: entrega contínua com gates de segurança e de IA para reservas de salas de estudo}
+
+\author{\IEEEauthorblockN{José Baptista e Rafael Vicente}
+\IEEEauthorblockA{Plataformas e Serviços X-Ops, 2026/27\\
+Universidade da Beira Interior, Covilhã, Portugal}}
+
 \maketitle
+
 \begin{abstract}
-Estudámos a entrega contínua de um protótipo de reserva de salas com validação automática e revisão assistida por IA. Numa publicação bem-sucedida, o gate de IA durou 158 segundos e foi a única dependência pendente do deploy nos últimos 81 segundos de validação. Um ensaio anterior ilustra como duas decisões individuais favoráveis podem produzir um bloqueio agregado. Relacionamos estes resultados com decisões de arquitetura e limites da experiência.
+Descrevemos a evolução do ReservaStudy, uma aplicação de reserva de salas de estudo desenvolvida em cinco sprints, e do pipeline que a valida e entrega. A aplicação começou como protótipo estático com os dados guardados no navegador e terminou como monólito modular cliente-servidor em Node.js com SQLite, entregue como imagem Docker no GitHub Container Registry. O pipeline junta análise estática, 64 testes com limiares de cobertura, SAST com Semgrep e npm audit, DAST com o OWASP ZAP contra a própria imagem e um gate de revisão por IA executado duas vezes para medir a estabilidade da decisão. A IA serve ainda para sugerir testes e refatorações e para explicar anomalias de duração no painel de observabilidade. Registámos 15 entradas de feedback arquitetural. O resultado mais claro é que o fornecedor de IA ficou no caminho crítico da entrega: em três execuções medidas, o deploy esperou só por ele 45\%, 51\% e 77\% do tempo até os restantes gates estarem prontos. Discutimos o que isso implica e os limites éticos e técnicos de deixar a IA participar nestas decisões.
 \end{abstract}
-\section{Objetivo e arquitetura}
-O estudante escolhe sala, data e intervalo, recebe confirmação ou indicação de conflito e pode cancelar. A interface e a persistência local estão separadas das funções de domínio que validam horários e sobreposições. O alojamento estático simplifica a entrega e permite testar estas regras isoladamente. Duas pessoas em navegadores diferentes, contudo, não partilham a mesma agenda. Uma implantação para utilização institucional exigiria armazenamento transacional partilhado e controlo de acesso.
-\section{Método}
-O GitHub Actions executa ESLint, testes Node, auditoria de dependências e análise estática. Após os testes, o artefacto estático é construído e servido localmente para o ZAP baseline. A publicação da main depende da construção, dos controlos de segurança e do gate de IA. O deploy verifica o SHA publicado em version.json. Recolhemos os instantes de início e fim dos jobs de uma execução completa~\cite{ci}. Medimos a diferença entre as duas últimas dependências diretas a terminar. Esta métrica quantifica quanto se poderia poupar nesta execução se a última etapa terminasse mais cedo, mantendo as restantes fixas.
-\section{Resultados}
-\begin{table}[ht]\centering\caption{Duração dos jobs na execução de referência}
-\begin{tabular}{lr}\hline Etapa & Segundos \\ \hline
-ESLint / testes & 10 / 19 \\ SAST / build & 23 / 8 \\ DAST / revisão por IA & 66 / 158 \\ Publicação e confirmação & 18 \\ \hline\end{tabular}\end{table}
-Entre o início do primeiro job e o fim do deploy decorreram 204 segundos. As etapas sobrepõem-se. O DAST terminou às 18:34:09 UTC e o gate de IA às 18:35:30. Os 81 segundos de diferença representam 45\% do intervalo de 180 segundos até os gates estarem prontos. Assim, acelerar apenas a construção de oito segundos teria impacto limitado neste cenário. O painel por tentativa sinaliza diferenças a partir de 30 segundos, identifica dependências falhadas ou omitidas e preserva o JSON dos jobs. Uma execução isolada não permite estimar percentis nem atribuir toda a espera ao fornecedor de IA.
-\section{Avaliação crítica da IA}
-A configuração 1.3.0 seleciona Gemini, temperatura zero e duas avaliações das mesmas entradas. O relatório identifica prompt, configuração, código e modelo efetivo. No ensaio bloqueado~\cite{falha}, o modelo alternativo foi usado após erros do fornecedor. Ambas as decisões individuais foram favoráveis, mas a concordância dos conjuntos de alertas foi de 50\%, inferior ao limiar de 80\%. A revisão do PR~\cite{pr} distinguiu diferenças em avisos informativos de instabilidade em achados bloqueantes. A política atual bloqueia divergência de decisões, modelos diferentes ou concordância insuficiente em alertas altos/críticos. A execução posterior da main passou. Concordância mede estabilidade, sem provar correção; testes e revisão humana continuam necessários.
-\section{Melhorias e limites}
-Na revisão do workflow identificámos que o sucesso do comando que grava o log podia ocultar a falha do processo de testes. O uso explícito de Bash com pipefail no Actions propaga o erro. A verificação de prontidão do servidor também passou a devolver erro ao esgotar tentativas. No ensaio local do conjunto original passaram os 31 testes, com 95,60\% de cobertura de linhas, 93,18\% dos ramos e 100\% das funções nos módulos medidos. Estes valores não avaliam a experiência completa de utilização nem demonstram a disponibilidade do fornecedor. O painel permite comparar execuções futuras sob condições equivalentes.
-\section{Organização e conclusão}
-O contrato alterna o papel de Product Owner entre Rafael (sprints ímpares) e José (pares). O Jira documenta a review e a retrospetiva do primeiro sprint e a ação de antecipar os pushes. O índice de entrega distingue as atas existentes dos incrementos rastreáveis em Git. A principal lição técnica foi medir a espera entre dependências e preservar a diferença entre uma decisão de IA estável e uma decisão correta.
-\begin{thebibliography}{3}
-\bibitem{ci} ReservaStudy, execução da main. \url{https://github.com/ZeZe2004/reservastudy/actions/runs/44370821461}
-\bibitem{falha} ReservaStudy, ensaio de estabilidade. \url{https://github.com/ZeZe2004/reservastudy/actions/runs/44365648485}
-\bibitem{pr} ReservaStudy, revisão dos gates. \url{https://github.com/ZeZe2004/reservastudy/pull/1}
+
+\begin{IEEEkeywords}
+CI/CD, DevSecOps, gates de IA, observabilidade, reprodutibilidade, arquitetura de software, Scrum.
+\end{IEEEkeywords}
+
+\section{Introdução}
+Encontrar uma sala de estudo livre continua a depender, em muitas faculdades, de tentativa e erro. O ReservaStudy permite ao estudante escolher uma sala, uma data e um intervalo, e garante que duas pessoas não ficam com a mesma sala à mesma hora. A administração consulta a ocupação, corrige ou anula reservas e exporta os dados em CSV.
+
+O domínio é pequeno de propósito. O foco da unidade curricular não era a aplicação em si, mas o processo que a leva até produção: um pipeline CI/CD com gates de segurança estáticos e dinâmicos, gates aumentados com IA, uma camada de observabilidade e dois padrões de operação, o registo de feedback arquitetural (P1) e a verificação de reprodutibilidade dos gates de IA (P2). Organizámos o trabalho em Scrum, em cinco sprints de duas semanas a partir de 28/09/2026, com rotação do papel de Product Owner.
+
+A Secção~\ref{sec:arq} justifica a arquitetura. As Secções~\ref{sec:pipeline} e~\ref{sec:ia} descrevem o pipeline e os quatro usos de IA, e a Secção~\ref{sec:obs} a observabilidade. Seguem-se o registo de feedback arquitetural (Secção~\ref{sec:af}), os resultados (Secção~\ref{sec:res}), a avaliação crítica e ética da IA (Secção~\ref{sec:etica}) e a organização da equipa (Secção~\ref{sec:scrum}). Fechamos com limitações e trabalho futuro.
+
+\section{Arquitetura}\label{sec:arq}
+
+\subsection{Ponto de partida}
+No Sprint~1 a prioridade era validar o fluxo de reserva com o mínimo de infraestrutura. Escolhemos uma aplicação web estática, com os dados no \cod{localStorage} do navegador, mais tarde publicada no GitHub Pages. Já nessa altura separámos as regras de reserva (\cod{booking-domain.js}: horário das 08:00 às 21:00, datas não passadas, sobreposições) da interface (\cod{app.js}), para que pudessem mudar de lugar sem ser reescritas.
+
+O preço desta escolha era conhecido. Cada navegador tinha a sua própria agenda, não havia contas nem controlo de concorrência, e o alojamento estático não deixava definir cabeçalhos HTTP de segurança (AF-2). No Sprint~5 passámos para a arquitetura da Fig.~\ref{fig:arq}.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[font=\scriptsize, >=Stealth,
+  caixa/.style={draw, rounded corners=2pt, align=center, minimum height=10mm, text width=20mm}]
+\node[caixa] (nav) {Navegador\\\cod{index.html}\\\cod{src/app.js}};
+\node[caixa, right=8mm of nav] (api) {API Node.js 22\\\cod{server/app.js}\\sessões, perfis};
+\node[caixa, right=8mm of api] (db) {SQLite\\\cod{users}, \cod{sessions},\\\cod{bookings}};
+\node[caixa, below=5mm of api, text width=48mm] (dom) {Regras de reserva partilhadas\\\cod{src/booking-domain.js}};
+\draw[->] (nav) -- node[above]{JSON} (api);
+\draw[->] (api) -- (db);
+\draw[dashed] (nav.south) |- (dom.west);
+\draw[dashed] (api.south) -- (dom.north);
+\end{tikzpicture}
+\caption{Arquitetura do Sprint 5. O mesmo módulo de domínio valida no cliente (resposta imediata) e no servidor (decisão final).}
+\label{fig:arq}
+\end{figure}
+
+\subsection{Estilo escolhido e justificação}
+Adotámos um monólito modular em camadas. A interface corre no navegador; a API HTTP, a autenticação e as regras correm num único processo Node.js~22; os dados ficam numa base SQLite embutida, acedida pelo módulo \cod{node:sqlite}~\cite{nodesqlite}. O módulo de domínio é o mesmo no cliente e no servidor.
+
+A escolha resultou de quatro atributos de qualidade~\cite{bass}:
+\begin{itemize}
+\item \emph{Integridade das reservas.} Cada criação ou edição volta a ser validada no servidor dentro de uma transação \cod{BEGIN IMMEDIATE}, que obtém o bloqueio de escrita antes de procurar conflitos. Dois pedidos simultâneos para o mesmo intervalo não podem ser ambos aceites.
+\item \emph{Simplicidade operacional.} Não há servidor de base de dados nem dependências de produção. A imagem parte de \cod{node:22-slim} e o artefacto comprimido tem 75,8~MB.
+\item \emph{Proporcionalidade.} Com duas pessoas e três entidades, serviços separados trariam custos de coordenação e de operação sem benefício visível.
+\item \emph{Testabilidade.} O domínio é puro e a API arranca num teste com uma base temporária, o que nos deixou testar o servidor real sem simulações.
+\end{itemize}
+A Tabela~\ref{tab:alt} resume as alternativas que descartámos.
+
+\begin{table}[t]
+\centering
+\caption{Alternativas de arquitetura consideradas}
+\label{tab:alt}
+\footnotesize
+\begin{tabular}{@{}L{22mm}L{21mm}L{35mm}@{}}
+\toprule
+Alternativa & Vantagem & Porque não \\
+\midrule
+Site estático com \cod{localStorage} & Nenhum servidor & Sem reservas partilhadas nem controlo de acesso. \\
+Microsserviços (contas, reservas) & Escala e deploy independentes & Complexidade desproporcional; a consistência das reservas exigiria coordenação entre serviços. \\
+Backend-as-a-Service & Sem servidor próprio & Regras de conflito divididas entre o cliente e o fornecedor; nova dependência externa. \\
+PostgreSQL & Várias instâncias em paralelo & Exige um servidor de base de dados. É a evolução natural se for preciso escalar. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Dados e segurança}
+A base tem três tabelas: \cod{users}, \cod{sessions} e \cod{bookings}. As palavras-passe são derivadas com scrypt e um sal aleatório por utilizador. O token de sessão segue num cookie HttpOnly e SameSite=Strict (também Secure em produção) e na base fica apenas o seu hash SHA-256, pelo que uma cópia da base não permite usurpar sessões. As sessões expiram ao fim de 8~h.
+
+A API recusa escritas vindas de outra origem (403), exige corpo JSON (415), limita o tamanho dos pedidos (413) e limita a autenticação a 30 tentativas por IP em cada 10 minutos (429). As respostas levam uma Content-Security-Policy com \cod{frame-ancestors 'none'}, \cod{nosniff} e \cod{no-store}, o que fechou o AF-2. Um estudante só vê os dados pessoais das suas reservas; a administração vê e gere todas. O endpoint \cod{/api/health} devolve a versão, o commit e o resultado de uma consulta à base, e é usado pelo pipeline.
+
+\subsection{Limites conhecidos}
+A solução assume uma única instância: a base SQLite e o contador de tentativas vivem num só processo. Escalar horizontalmente exigiria PostgreSQL e um limitador partilhado. A imagem serve HTTP e, em produção, precisa de um proxy com TLS à frente.
+
+\section{Pipeline CI/CD}\label{sec:pipeline}
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[font=\scriptsize, >=Stealth, node distance=4mm and 9mm,
+  job/.style={draw, rounded corners=2pt, align=center, minimum height=7mm, text width=26mm},
+  ia/.style={job, fill=gray!15},
+  opc/.style={job, dashed}]
+\node[job] (lint) {ESLint};
+\node[job, below=of lint] (test) {Testes e cobertura\\(64 testes)};
+\node[job, below=of test] (sast) {SAST\\Semgrep + npm audit};
+\node[job, right=of lint] (build) {Build\\site + imagem Docker};
+\node[ia, right=of test] (gate) {Gate de IA\\(2 execuções)};
+\node[opc, below=of gate, fill=gray!15] (smell) {Code smells (IA)\\não bloqueante};
+\node[job, right=of build] (dast) {DAST\\ZAP contra a imagem};
+\node[job, right=12mm of dast, yshift=-11mm] (deploy) {Deploy GHCR\\(só \cod{main})\\verificação \cod{/api/health}};
+\node[ia, below=of deploy, yshift=-4mm] (obs) {Painel de observabilidade\\+ alertas de IA};
+\draw[->] (lint.east) -- (build.west);
+\draw[->] (test.east) -- (build.south west);
+\draw[->] (lint.east) -- (gate.north west);
+\draw[->] (test.east) -- (gate.west);
+\draw[->] (test.east) -- (smell.west);
+\draw[->] (build) -- (dast);
+\draw[->] (dast.east) -- (deploy.north west);
+\draw[->] (gate.east) -- (deploy.west);
+\draw[->] (build.south east) -- (deploy.west);
+\draw[->] (sast.east) -- ++(52mm,0) |- (deploy.south west);
+\draw[->, dotted] (smell.east) -- (obs.west);
+\draw[->, dotted] (deploy) -- (obs);
+\end{tikzpicture}
+\caption{Jobs do pipeline e dependências. A cinzento, os jobs que usam IA. O painel corre no fim de todas as execuções, incluindo as que falham.}
+\label{fig:pipeline}
+\end{figure*}
+
+\subsection{Estrutura e limiares}
+O pipeline está em \cod{.github/workflows/ci.yml} e corre em cada push e pull request (Fig.~\ref{fig:pipeline}). As etapas independentes correm em paralelo e o deploy só acontece na \cod{main}. Todas as actions estão fixadas pelo SHA do commit e as imagens do Node.js e do ZAP pelo digest, para que uma tag movida não altere o pipeline sem passar por revisão (AF-3). Cada etapa tem um limiar explícito que faz falhar a execução (Tabela~\ref{tab:limiares}).
+
+\begin{table}[t]
+\centering
+\caption{Limiares que fazem falhar o pipeline}
+\label{tab:limiares}
+\footnotesize
+\begin{tabular}{@{}L{16mm}L{63mm}@{}}
+\toprule
+Etapa & Falha se \\
+\midrule
+ESLint & houver 1 erro ou 1 aviso. \\
+Testes & algum teste falhar ou a cobertura ficar abaixo de 80\% das linhas, 80\% das funções ou 70\% dos ramos. \\
+npm audit & houver dependência com vulnerabilidade \emph{high} ou \emph{critical}. \\
+Semgrep & houver 1 resultado de severidade ERROR. \\
+DAST & a imagem não arrancar com a base de dados, houver 1 alerta de risco alto ou disparar uma regra FAIL de \cod{.zap/rules.tsv}. \\
+Gate de IA & houver alerta crítico ou alto com confiança $\geq 0{,}7$, mais de 5 alertas médios ou as duas execuções divergirem. \\
+Deploy & a imagem descarregada do registo não confirmar o commit testado e o acesso à base em \cod{/api/health}. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Segurança estática e dinâmica}
+O SAST combina o Semgrep, com as regras \cod{p/javascript} e \cod{p/owasp-top-ten}~\cite{semgrep}, e o \cod{npm audit}. O DAST corre o ZAP em modo \emph{baseline}~\cite{zap}, uma análise passiva das respostas da aplicação em execução. O ficheiro \cod{.zap/rules.tsv} define que alertas fazem falhar o gate.
+
+Até ao Sprint~4, o ZAP analisava o site estático servido por um servidor de ficheiros Python, ou seja, não a aplicação que ia para produção (AF-13). Desde o Sprint~5, o DAST arranca a imagem produzida pelo build e analisa o servidor, a API e os cabeçalhos reais.
+
+\subsection{Construir uma vez, entregar o mesmo artefacto}
+Seguimos o princípio de construir o binário uma única vez~\cite{humble}. O build gera a imagem Docker com o commit embutido e guarda-a como artefacto da execução. O DAST carrega essa imagem e o deploy publica exatamente a mesma no GitHub Container Registry, com duas tags: o SHA do commit e \cod{latest}. Depois de publicar, o deploy apaga as cópias locais, descarrega a imagem do registo, arranca-a e confirma em \cod{/api/health} que responde com o commit testado e que a base de dados está acessível. Só então o ambiente \cod{producao} fica atualizado.
+
+O rollback é um workflow manual que recebe o SHA completo de uma versão anterior, volta a apontar a tag \cod{latest} para essa imagem e repete a mesma verificação. Não é preciso reconstruir nada, porque a imagem de cada commit já existe no registo.
+
+\section{IA no pipeline}\label{sec:ia}
+Usamos IA em quatro pontos. Apenas o primeiro bloqueia a entrega.
+
+\subsection{Gate de revisão de código}
+O gate usa a API do Gemini através de um endpoint compatível com o formato da OpenAI: modelo \cod{gemini-3.8-flash}, temperatura~0, \cod{top\_p}~1 e resposta obrigatoriamente em JSON. Recebe os cinco ficheiros de código do cliente e do servidor e um prompt versionado que descreve a arquitetura e pede alertas com identificador, ficheiro, linha, severidade, confiança e descrição. A resposta é validada antes de ser usada: um ficheiro que não foi enviado, uma confiança fora de $[0,1]$, alertas duplicados ou campos em falta invalidam a execução.
+
+A decisão é tomada por código, não pelo modelo: reprova se houver um alerta crítico ou alto com confiança $\geq 0{,}7$ ou mais de cinco alertas médios. Se o fornecedor falhar, responder vazio ou devolver uma resposta truncada, o gate falha; nunca aprova por omissão. Perante erros 429, 500 ou 503, faz até três tentativas (com esperas de 10 e 30~s) e depois passa a um modelo alternativo, \cod{gemini-3.5-flash-lite}.
+
+\subsection{Reprodutibilidade (P2)}
+Temperatura~0 não garante respostas iguais, e a API não documenta um parâmetro de semente para este tipo de pedido. Por isso o gate é executado duas vezes com as mesmas entradas. Cada alerta é reduzido a uma assinatura \cod{id|ficheiro|linha|severidade} e a concordância é o índice de Jaccard entre os dois conjuntos (100\% se ambos estiverem vazios). Calculamos à parte a concordância de todos os alertas e a dos alertas bloqueantes.
+
+O resultado passa a \cod{REVISAO\_HUMANA}, que bloqueia o deploy, quando as decisões divergem, quando responderam modelos diferentes ou quando a concordância dos alertas bloqueantes fica abaixo de 80\%. Diferenças apenas em avisos informativos ficam no relatório, mas não bloqueiam; a Secção~\ref{sec:res} explica porquê.
+
+Cada relatório guarda os hashes SHA-256 da configuração, do prompt e do código analisado, o commit, o modelo que respondeu em cada execução e as duas decisões. A configuração (\cod{ai-gate/config.json}) tem versão semântica e cada alteração está ligada a uma entrada do registo de feedback (Tabela~\ref{tab:versoes}).
+
+\begin{table}[t]
+\centering
+\caption{Versões da configuração do gate de IA}
+\label{tab:versoes}
+\footnotesize
+\begin{tabular}{@{}L{9mm}L{48mm}L{20mm}@{}}
+\toprule
+Versão & Mudança & Motivo \\
+\midrule
+1.3.0 & Temperatura 0, \cod{top\_p} 1, 2 execuções, concordância bloqueante $\geq 80\%$ & Referência \\
+1.3.1 & Resposta em JSON exigida no protocolo (\cod{response\_format}) & AF-8 \\
+1.3.2 & 16\,384 tokens e rejeição de respostas truncadas & AF-9 \\
+1.4.0 & Servidor nas entradas, prompt com a nova arquitetura, \emph{timeout} de 180~s, prompts de manutenibilidade e observabilidade & AF-12 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Testes assistidos por IA}
+Um workflow manual envia ao modelo as regras de reserva e os testes existentes, com um prompt próprio, e devolve sugestões como artefacto. As sugestões nunca são executadas automaticamente. Depois de revistas, ficaram 10 testes de casos-limite, como os extremos do horário (08:00 e 21:00), anos bissextos, intervalos contíguos, reservas contidas noutras e reservas canceladas que não devem gerar conflito.
+
+\subsection{Code smells e refatoração}
+Um job não bloqueante pede ao modelo os code smells do catálogo de Fowler~\cite{fowler} presentes no código, com ficheiro, linha e a refatoração correspondente. As sugestões aparecem como anotações da execução. Na execução \#48 surgiram cinco: quatro \emph{Long Method} (o tratamento da autenticação e a função de reservas em \cod{server/app.js}, \cod{getStats} e \cod{submitBooking} no cliente) e um \emph{Magic Numbers} (códigos HTTP e mensagens de erro dispersos). Concordamos com o diagnóstico de \cod{server/app.js}, cuja função principal encaminha todos os endpoints. Não aplicámos estas refatorações nesta entrega.
+
+O quarto uso, os alertas de observabilidade, é descrito na secção seguinte.
+
+\section{Observabilidade}\label{sec:obs}
+No fim de cada execução, um job lê pela API do GitHub a duração e o estado de cada etapa, da execução atual e das últimas oito execuções bem-sucedidas da \cod{main}. O painel é publicado no resumo da execução e no artefacto \cod{observabilidade} e mostra:
+\begin{itemize}
+\item a duração e o estado de cada etapa;
+\item a última dependência do deploy a terminar e quanto tempo o deploy esperou só por ela, com alerta a partir de 30~s;
+\item anomalias de duração: uma etapa é anómala quando demora pelo menos 1,5 vezes a mediana histórica e mais 30~s, com um mínimo de três amostras.
+\end{itemize}
+
+A deteção é estatística e não depende da IA. A IA entra depois: recebe o painel em JSON e devolve alertas classificados como gargalo, anomalia, dependência ou falha, com severidade, o insight de arquitetura e uma ação sugerida. Os alertas são publicados como anotações da execução. Se o fornecedor falhar, o painel continua disponível, apenas sem os alertas.
+
+\begin{table}[t]
+\centering
+\caption{Espera do deploy pelo gate de IA}
+\label{tab:espera}
+\footnotesize
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Execução & Gate de IA & Espera só pelo gate & Peso \\
+\midrule
+Referência, Sprint 3~\cite{runref} & 158 s & 81 s & 45\% \\
+\#48, pull request~\cite{run48} & 302 s & 163 s & 51\% \\
+\#50, \cod{main}~\cite{run50} & 450 s & 359 s & 77\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+A Tabela~\ref{tab:espera} mostra o insight que mais nos marcou. Nas três execuções, o gate de IA foi a última dependência do deploy, e o peso dessa espera cresceu à medida que o gate passou a analisar mais código. Na execução \#48, a IA classificou o gate como gargalo e associou-o a um forte acoplamento síncrono a serviços externos no caminho crítico. Um ponto de integração externo, lento e não determinístico está no centro da entrega, e os pontos de integração são a principal fonte de instabilidade em sistemas de produção~\cite{nygard}. Acelerar o build (8 a 17~s) não teria efeito visível: só encurtar o gate, ou tirá-lo do caminho crítico, reduz o tempo até à entrega (Secção~\ref{sec:futuro}).
+
+\section{Registo de feedback arquitetural (P1)}\label{sec:af}
+Desde o Sprint~2, cada falha ou aviso relevante do pipeline dá origem a uma entrada com a causa, a decisão de arquitetura que expôs e a correção estrutural. As 15 entradas estão registadas nos documentos de cada sprint e a Tabela~\ref{tab:af} resume-as.
+
+\begin{table*}[t]
+\centering
+\caption{Registo de feedback arquitetural (resumo)}
+\label{tab:af}
+\footnotesize
+\begin{tabular}{@{}lL{15mm}L{45mm}L{50mm}L{43mm}@{}}
+\toprule
+ID & Origem & O que aconteceu & Decisão de arquitetura exposta & Correção estrutural \\
+\midrule
+AF-1 & Deploy & Erro 404 ao publicar no GitHub Pages. & Configuração do ambiente fora do código versionado. & Pages ativado e documentado como pré-requisito. \\
+AF-2 & ZAP & Faltavam CSP e cabeçalhos anti-clickjacking. & O alojamento estático não permite cabeçalhos HTTP. & Cabeçalhos enviados pelo servidor (Sprint 5). \\
+AF-3 & Semgrep & 21 avisos: actions referidas por tag. & Risco de cadeia de fornecimento no próprio pipeline. & Actions fixadas por SHA; imagens por digest. \\
+AF-4 & Actions & Actions com Node 20, já obsoleto. & As dependências do pipeline também envelhecem. & Versões com Node 24. \\
+AF-5 & Testes & \cod{npm test | tee} passava com testes a falhar. & O código de saída avaliado era o do \cod{tee}. & \cod{bash} com \cod{pipefail} em todo o workflow. \\
+AF-6 & DAST & A espera pelo servidor podia esgotar-se sem falhar. & Dependência implícita entre servidor e ZAP. & Verificação de prontidão que falha o passo. \\
+AF-7 & npm audit & \cod{cross-spawn} com vulnerabilidade alta. & Dependência transitiva das ferramentas. & Atualização; limiar mantido. \\
+AF-8 & Gate de IA & O modelo devolveu texto livre. & O contrato com o fornecedor dependia só do prompt. & JSON exigido no protocolo (1.3.1). \\
+AF-9 & Gate de IA & JSON incompleto em duas execuções. & O limite de tokens cortava a resposta sem aviso. & Mais tokens e rejeição de truncagem (1.3.2). \\
+AF-10 & Observab. & Deploy à espera do gate durante 81 s (45\%). & Fornecedor externo no caminho crítico. & Alerta no painel; histórico e alertas de IA. \\
+AF-11 & Deploy & O Pages não serve uma aplicação com \cod{/api}. & Alojamento estático incompatível com estado partilhado. & Imagem no GHCR verificada em \cod{/api/health}. \\
+AF-12 & Gate de IA & O prompt ainda descrevia a app estática. & A configuração do gate não acompanhou a arquitetura. & Configuração 1.4.0. \\
+AF-13 & DAST & O ZAP analisava um servidor de ficheiros. & Teste dinâmico acoplado ao alojamento antigo. & ZAP contra a imagem do build. \\
+AF-14 & Gate de IA & Resposta 200 sem conteúdo partiu o gate (\#45). & O cliente assumia que 200 trazia sempre texto. & Resposta vazia tratada como falha temporária; 5 testes. \\
+AF-15 & Deploy & Imagem publicada sem tag (\#49). & O artefacto não guardava tudo o que o registo exige. & Build sem atestações; registo da versão no log. \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Olhando para o conjunto, as entradas agrupam-se em quatro padrões. O primeiro é a configuração que vive fora do código (AF-1). O segundo, o mais frequente, são contratos implícitos: entre passos do pipeline (AF-5, AF-6) e com o fornecedor de IA (AF-8, AF-9, AF-14). Em todos, uma das partes assumia algo que a outra nunca tinha garantido. O terceiro é o acoplamento ao alojamento escolhido no Sprint~1, que só se revelou com a mudança de arquitetura (AF-2, AF-11, AF-13). O último é a cadeia de fornecimento do próprio pipeline (AF-3, AF-4, AF-7, AF-15). Na AF-15, a causa provável é as atestações de proveniência geradas por omissão no build não sobreviverem a guardar e carregar a imagem; o build passou a não as gerar e a publicação seguinte confirmou a correção.
+
+\section{Resultados}\label{sec:res}
+
+\subsection{Testes}
+A suíte tem 64 testes em oito ficheiros, corridos com o executor de testes do Node.js, sem bibliotecas de terceiros. Os 13 testes de integração arrancam a API real com uma base SQLite temporária e cobrem registo, login, sessões, permissões, conflitos (409), administração, origem inválida (403), pedidos malformados (400, 413, 415), limite de tentativas (429) e verificação de saúde. A cobertura nos módulos medidos é de 95,7\% das linhas, 93,5\% dos ramos e 98,3\% das funções, acima dos limiares.
+
+\subsection{Execuções relevantes}
+A Tabela~\ref{tab:runs} resume as execuções que usamos como evidência.
+
+\begin{table}[t]
+\centering
+\caption{Execuções do pipeline usadas como evidência}
+\label{tab:runs}
+\footnotesize
+\begin{tabular}{@{}L{17mm}L{62mm}@{}}
+\toprule
+Execução & Resultado \\
+\midrule
+Ensaio~\cite{runensaio} & Após erros 503/429, respondeu o modelo alternativo. Duas decisões APROVADO, mas 50\% de concordância nos alertas: \cod{REVISAO\_HUMANA}. \\
+Referência~\cite{runref} & Pipeline completo com deploy no Pages; o gate de IA atrasou o deploy 81 s. \\
+\#45~\cite{run45} & Primeira execução com o servidor. Tudo passou até ao gate, que falhou com uma resposta vazia (AF-14). \\
+\#48~\cite{run48} & Tudo verde em 7 min 49 s; gate aprovado nas duas execuções; anomalia do DAST (118 s face a uma mediana de 70 s). \\
+\#49~\cite{run49} & Primeira execução na \cod{main}: falhou a publicação da imagem (AF-15). \\
+\#50~\cite{run50} & Tudo verde em 12 min 55 s, com a imagem publicada e verificada. Os alertas de IA ficaram indisponíveis (erro 503), sem bloquear. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{O ensaio de estabilidade}
+O ensaio da Tabela~\ref{tab:runs} foi o caso mais instrutivo. As duas execuções aprovaram o código, mas a concordância entre alertas ficou em 50\%, abaixo dos 80\%, e a primeira política bloqueou o deploy. Revimos manualmente os três avisos divergentes. Um apontava um \cod{innerHTML} usado só com uma constante literal; outro, a comparação lexicográfica de datas ISO já validadas, que é correta; o terceiro, a escolha entre apagar uma reserva ou marcá-la como cancelada, duas opções válidas. Nenhum justificava bloquear. No pull request~\#1~\cite{pr1} separámos a concordância dos alertas bloqueantes da concordância global: a primeira decide, a segunda fica registada. Mantivemos o bloqueio para decisões divergentes e para modelos diferentes, porque aí a instabilidade é material.
+
+\section{Avaliação crítica e ética da IA}\label{sec:etica}
+
+\subsection{O que a IA acrescentou}
+O gate obrigou-nos a escrever de forma explícita o que conta como bloqueante, e essa clareza foi talvez o ganho maior. As sugestões de testes e de refatoração foram pertinentes, mas só as testámos depois de revistas. Os alertas de observabilidade dão nomes úteis aos problemas, mas nem sempre acertam na causa. Na execução \#48, a IA sugeriu \emph{falta de paralelismo adequado} para explicar a espera do deploy, quando a estrutura de dependências é intencional e a causa real é a latência do fornecedor. A explicação para a anomalia do DAST (variabilidade de um ambiente partilhado) é plausível, mas não a verificámos. Tratamos estes alertas como hipóteses, não como diagnósticos.
+
+\subsection{Estabilidade não é correção}
+Medir a concordância entre duas execuções diz-nos se a decisão é consistente, não se está certa. Dois pedidos ao mesmo modelo podem falhar o mesmo problema da mesma maneira. Por isso o gate soma-se aos testes, ao SAST e ao DAST e não os substitui, e a decisão final é sempre tomada por código determinístico a partir dos alertas.
+
+\subsection{Dependência de um fornecedor}
+Durante o semestre, o serviço que usávamos no início (GitHub Models) foi descontinuado e tivemos de migrar para o Gemini. Erros 503 e 429 do fornecedor apareceram em várias execuções, e na \#45 uma resposta vazia parou o gate. Como o gate falha em caso de dúvida, uma indisponibilidade do fornecedor bloqueia a entrega. Escolhemos conscientemente a segurança em vez da disponibilidade, mas é um custo real, visível na Tabela~\ref{tab:espera}.
+
+\subsection{Privacidade e confidencialidade}
+O gate envia código-fonte a um serviço externo. Neste projeto o código é público e os dados de teste são fictícios, e nenhum prompt inclui segredos ou dados pessoais; a chave da API está guardada como segredo do repositório. Num sistema institucional, enviar código a um fornecedor externo exigiria autorização e um acordo de tratamento de dados.
+
+\subsection{Responsabilidade e custo}
+A IA não faz merges nem aplica alterações: aprova, reprova ou pede revisão humana, e as sugestões passam sempre por nós. A responsabilidade pelo que é entregue continua a ser da equipa. Cada push faz pelo menos quatro pedidos ao modelo (dois do gate, um de code smells e um de alertas), além das novas tentativas, com custo de quota e de energia que cresce com o código analisado.
+
+\subsection{Declaração de utilização de IA}
+Além dos usos descritos no pipeline, usámos assistentes de programação com IA durante o desenvolvimento e na preparação da documentação. O código foi revisto e testado por nós, e os números deste relatório vêm das execuções referenciadas.
+
+\section{Organização da equipa}\label{sec:scrum}
+O projeto teve cinco sprints de duas semanas, com o backlog, as cerimónias e as issues (projeto XOG) registados no Jira~\cite{jira}. O papel de Product Owner alternou entre os dois elementos (Tabela~\ref{tab:po}). O PO de cada sprint ordenava o backlog, clarificava os critérios de aceitação e confirmava o valor do incremento na revisão.
+
+\begin{table}[t]
+\centering
+\caption{Rotação de Product Owner e incremento de cada sprint}
+\label{tab:po}
+\footnotesize
+\begin{tabular}{@{}L{8mm}L{17mm}L{53mm}@{}}
+\toprule
+Sprint & PO & Incremento \\
+\midrule
+1 & Rafael Vicente & Protótipo, regras de reserva com testes, CI inicial. \\
+2 & José Baptista & Pipeline CI/CD com SAST, DAST, deploy e rollback. \\
+3 & Rafael Vicente & Gate de IA, testes assistidos, reprodutibilidade. \\
+4 & José Baptista & Painel de observabilidade e propagação de falhas. \\
+5 & Rafael Vicente & Servidor e base de dados, imagem no GHCR, IA na operação. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+O contrato de equipa, assinado a 15/10/2026, define o objetivo comum, os papéis e a rotação de PO, a forma de reunir e comunicar, as regras de qualidade (revisão pelo outro elemento, definição de concluído, uso de IA sem segredos nem dados pessoais) e o processo para resolver desacordos, que termina no docente se não houver acordo.
+
+Na retrospetiva do Sprint~1 identificámos que o código chegou tarde ao GitHub e que o CI só correu depois do fim do sprint. A ação foi fazer push diário. O histórico de commits mostra que o trabalho continuou concentrado em poucos dias por sprint, e é a principal melhoria de processo que levamos deste projeto.
+
+\section{Limitações e trabalho futuro}\label{sec:futuro}
+\begin{itemize}
+\item \emph{Tirar o gate de IA do caminho crítico.} Guardar o resultado por hash da configuração, do prompt e do código evitaria repetir a revisão quando nada mudou. Correr a revisão completa no pull request e, na \cod{main}, só confirmar o resultado já obtido reduziria a espera sem perder o controlo.
+\item \emph{Escala.} Passar para PostgreSQL e para um limitador partilhado se a aplicação precisar de mais do que uma instância.
+\item \emph{Observabilidade da aplicação.} O painel observa o pipeline; da aplicação em produção só temos a verificação de saúde. Métricas e registos de pedidos seriam o passo seguinte.
+\item \emph{Histórico curto.} Com poucas execuções bem-sucedidas na \cod{main}, a mediana de referência ainda é frágil.
+\item \emph{Dívida técnica.} Aplicar as refatorações sugeridas em \cod{server/app.js} e retirar a versão antiga que continua publicada no GitHub Pages.
+\end{itemize}
+
+\section{Conclusão}
+O ReservaStudy passou de um protótipo local a uma aplicação partilhada, entregue como imagem testada por um pipeline com gates de segurança e de IA. A separação do domínio no Sprint~1 foi a decisão que mais pagou: permitiu levar as regras para o servidor sem as reescrever. O registo de feedback mostrou que a maior parte das falhas vinha de contratos implícitos, entre passos do pipeline ou com o fornecedor de IA, e não do código da aplicação. A observabilidade deu-nos o dado mais útil sobre a IA: acrescenta uma segunda revisão com regras explícitas, mas coloca um serviço externo e lento no centro da entrega. Medir a estabilidade das suas decisões foi indispensável, desde que não a confundamos com correção.
+
+\begin{thebibliography}{99}
+\bibitem{bass} L. Bass, P. Clements e R. Kazman, \emph{Software Architecture in Practice}, 4.ª ed. Boston, MA, EUA: Addison-Wesley, 2021.
+\bibitem{humble} J. Humble e D. Farley, \emph{Continuous Delivery: Reliable Software Releases through Build, Test, and Deployment Automation}. Upper Saddle River, NJ, EUA: Addison-Wesley, 2010.
+\bibitem{fowler} M. Fowler, \emph{Refactoring: Improving the Design of Existing Code}, 2.ª ed. Boston, MA, EUA: Addison-Wesley, 2018.
+\bibitem{nygard} M. T. Nygard, \emph{Release It! Design and Deploy Production-Ready Software}, 2.ª ed. Raleigh, NC, EUA: Pragmatic Bookshelf, 2018.
+\bibitem{nodesqlite} Node.js, ``SQLite,'' documentação da API. [Online]. Disponível: \url{https://nodejs.org/api/sqlite.html}
+\bibitem{semgrep} Semgrep, ``Semgrep documentation.'' [Online]. Disponível: \url{https://semgrep.dev/docs/}
+\bibitem{zap} ZAP, ``ZAP - Baseline Scan.'' [Online]. Disponível: \url{https://www.zaproxy.org/docs/docker/baseline-scan/}
+\bibitem{runensaio} ReservaStudy, ensaio de estabilidade do gate de IA. [Online]. Disponível: \url{https://github.com/ZeZe2004/reservastudy/actions/runs/44365648485}
+\bibitem{runref} ReservaStudy, execução de referência do Sprint 3. [Online]. Disponível: \url{https://github.com/ZeZe2004/reservastudy/actions/runs/44370821461}
+\bibitem{pr1} ReservaStudy, pull request \#1. [Online]. Disponível: \url{https://github.com/ZeZe2004/reservastudy/pull/1}
+\bibitem{run45} ReservaStudy, execução \#45. [Online]. Disponível: \url{https://github.com/ZeZe2004/reservastudy/actions/runs/49833266548}
+\bibitem{run48} ReservaStudy, execução \#48. [Online]. Disponível: \url{https://github.com/ZeZe2004/reservastudy/actions/runs/49836259792}
+\bibitem{run49} ReservaStudy, execução \#49. [Online]. Disponível: \url{https://github.com/ZeZe2004/reservastudy/actions/runs/49838726626}
+\bibitem{run50} ReservaStudy, execução \#50. [Online]. Disponível: \url{https://github.com/ZeZe2004/reservastudy/actions/runs/49842691227}
+\bibitem{jira} ReservaStudy, quadro Jira do projeto (XOG). [Online]. Disponível: \url{https://ubi-team-jjr.atlassian.net}
 \end{thebibliography}
+
 \end{document}
