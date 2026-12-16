@@ -52,19 +52,31 @@ async function perguntar(prompt) {
       const { estado, tipo, corpo } = await pedido(modelo, prompt, token);
       if (estado === 200 && tipo.includes("json")) {
         const dados = JSON.parse(corpo);
-        if (dados.choices[0]?.finish_reason === "length") {
+        const escolha = dados.choices?.[0];
+        const fim = escolha?.finish_reason ?? "desconhecido";
+        console.log(`${modelo}: tentativa ${tentativa}, fim=${fim}, tokens=${JSON.stringify(dados.usage || {})}`);
+        if (fim === "length") {
           throw new Error("Resposta da IA truncada pelo limite de tokens; análise incompleta.");
         }
-        return {
-          json: extrairJson(dados.choices[0].message.content),
-          modeloUsado: dados.model || modelo,
-          alternativo: modelo !== config.modelo,
-          tentativas: tentativa,
-          fingerprint: dados.system_fingerprint || null
-        };
+        const conteudo = escolha?.message?.content;
+        if (typeof conteudo === "string" && conteudo.trim()) {
+          return {
+            json: extrairJson(conteudo),
+            modeloUsado: dados.model || modelo,
+            alternativo: modelo !== config.modelo,
+            tentativas: tentativa,
+            fingerprint: dados.system_fingerprint || null
+          };
+        }
+        // Resposta 200 sem conteúdo: trata-se como falha temporária do fornecedor.
+        ultimoErro = `${modelo} respondeu sem conteúdo (fim=${fim})`;
+      } else {
+        ultimoErro = `${modelo} respondeu ${estado} (${tipo}): ${corpo.slice(0, 300)}`;
+        if (!(repetir.includes(estado) || estado === 0)) {
+          break;
+        }
       }
-      ultimoErro = `${modelo} respondeu ${estado} (${tipo}): ${corpo.slice(0, 300)}`;
-      if (!(repetir.includes(estado) || estado === 0) || tentativa === maximo) {
+      if (tentativa === maximo) {
         break;
       }
       const espera = esperas[Math.min(tentativa - 1, esperas.length - 1)];

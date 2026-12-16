@@ -5,7 +5,7 @@
 | Para mostrar | Onde | Como |
 |---|---|---|
 | Aplicação a funcionar | `ABRIR_DEMO.cmd` | Arranca o servidor local com a base de demonstração e abre o navegador. A janela mostra o email e a palavra-passe de administração desta sessão. |
-| Testes | `CORRER_TESTES.cmd` (ou `npm test`) e a pasta `tests/` | Corre os 59 testes e mostra a cobertura. No GitHub: job *Testes e cobertura* e artefacto `relatorio-testes`. |
+| Testes | `CORRER_TESTES.cmd` (ou `npm test`) e a pasta `tests/` | Corre os 64 testes e mostra a cobertura. No GitHub: job *Testes e cobertura* e artefacto `relatorio-testes`. |
 | Base de dados | `VER_BASE_DE_DADOS.cmd` (ou `npm run bd`); esquema em `server/store.js`; ficheiro `data/demonstracao.sqlite` | Mostra as tabelas, os utilizadores (sem palavras-passe), as sessões ativas e as reservas. |
 | Ligação ao GitHub e arranque do pipeline | [github.com/ZeZe2004/reservastudy](https://github.com/ZeZe2004/reservastudy) → *Actions* | Um `git push` (ou *Run workflow*) inicia o CI/CD em segundos. |
 | Pipelines | `.github/workflows/ci.yml`, `rollback.yml`, `ai-testes.yml` | *Actions → CI/CD* → abrir uma execução → grafo dos jobs. |
@@ -20,7 +20,7 @@
 |---|---|---|
 | 0:00–1:30 | `ABRIR_DEMO.cmd`. Criar uma conta de estudante, reservar uma sala, tentar o mesmo intervalo noutra conta e cancelar a primeira reserva. Entrar como administração e mostrar o painel e a exportação CSV. | Reserva aceite, conflito recusado, intervalo libertado, gestão pela administração. |
 | 1:30–2:30 | `VER_BASE_DE_DADOS.cmd` com a demo aberta. | As reservas acabadas de criar estão na base SQLite; as palavras-passe e as sessões só existem como hash. |
-| 2:30–3:30 | `CORRER_TESTES.cmd`. | 59 testes a passar, incluindo a API real com uma base de dados temporária, e a tabela de cobertura. |
+| 2:30–3:30 | `CORRER_TESTES.cmd`. | 64 testes a passar, incluindo a API real com uma base de dados temporária, e a tabela de cobertura. |
 | 3:30–5:00 | Fazer um `git push` (ver abaixo) e abrir *Actions*. | A execução *CI/CD* aparece logo; os jobs arrancam em paralelo segundo as dependências. |
 | 5:00–6:30 | Abrir uma execução já concluída da `main`: resumo do gate de IA (duas execuções e decisão), code smells sugeridos, DAST e SAST. | A IA aprova ou bloqueia com base em limiares versionados; as sugestões de refatoração não bloqueiam. |
 | 6:30–8:00 | Na mesma execução, o job *Deploy* e o *Painel de observabilidade*. Abrir *Packages*. | A imagem publicada confirma o commit e a base de dados; o painel mostra o gargalo, as anomalias e os alertas da IA. Falar do rollback. |

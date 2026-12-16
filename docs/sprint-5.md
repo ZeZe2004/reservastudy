@@ -62,7 +62,7 @@ push / pull request
 | Etapa | Falha o pipeline se… |
 |---|---|
 | ESLint | houver 1 erro ou 1 aviso (inclui `server/`) |
-| Testes | algum dos 59 testes falhar, ou a cobertura ficar abaixo de 80% das linhas, 80% das funções ou 70% dos ramos |
+| Testes | algum dos 64 testes falhar, ou a cobertura ficar abaixo de 80% das linhas, 80% das funções ou 70% dos ramos |
 | Build | faltar um ficheiro do site ou a imagem Docker não construir |
 | npm audit / Semgrep | houver dependência *high* ou *critical* / 1 resultado ERROR |
 | DAST | a imagem não arrancar com a base de dados, houver 1 alerta de risco alto ou disparar uma regra FAIL de `.zap/rules.tsv` |
@@ -102,6 +102,7 @@ O modelo, a temperatura, as duas execuções e os limiares de decisão e de conc
 | AF-11 | Deploy | Com o servidor, a página publicada no GitHub Pages deixaria de funcionar, porque chama `/api`. A verificação do deploy (só `version.json`) teria aprovado a publicação na mesma. | O alojamento estático do Sprint 1 é incompatível com estado partilhado, e a verificação do deploy não testava a aplicação. | Deploy de uma imagem Docker no GHCR, verificada em `/api/health` (commit e base de dados) depois de descarregada do registo. |
 | AF-12 | Gate de IA | O prompt descrevia uma "aplicação estática com localStorage" e o gate só lia dois ficheiros do cliente. | A configuração do gate não acompanhou a mudança de arquitetura (contrato entre o gate e o sistema). | Configuração 1.4.0 com o servidor nas entradas e o prompt atualizado. |
 | AF-13 | DAST | O ZAP analisava um servidor de ficheiros Python, não a aplicação. | O teste dinâmico estava acoplado ao alojamento antigo. | O DAST arranca a imagem do build e analisa o servidor, a API e os cabeçalhos reais. |
+| AF-14 | Gate de IA | Com a configuração 1.4.0, o fornecedor respondeu 200 sem conteúdo e o gate terminou com um erro de programa ([execução #45](https://github.com/ZeZe2004/reservastudy/actions/runs/49833266548)). | O cliente assumia que uma resposta 200 trazia sempre texto: o contrato com o fornecedor não cobria respostas vazias. | A resposta vazia conta como falha temporária (nova tentativa e, se persistir, modelo alternativo); o log regista o motivo de fim e os tokens; 5 testes com a API simulada. |
 | AF-2, AF-3, AF-4 | — | Fechados. | — | O servidor envia CSP com `frame-ancestors 'none'`, `nosniff` e `no-store`; as actions estão fixadas por SHA em versões com Node 24; a imagem do ZAP e a base `node:22-slim` estão fixadas por digest. |
 
 ## Testes
@@ -115,8 +116,9 @@ O modelo, a temperatura, as duas execuções e os limiares de decisão e de conc
 | `tests/ai-gate.test.js` | 14 | Validação, decisão e reprodutibilidade do gate |
 | `tests/painel-ci.test.js` | 5 | Espera do deploy, anomalias face ao histórico, falhas |
 | `tests/ai-relatorios.test.js` | 5 | Validação das respostas de IA de manutenibilidade e observabilidade |
+| `tests/ai-client.test.js` | 5 | Cliente de IA com a API simulada: novas tentativas, resposta vazia, modelo alternativo, truncagem |
 
-Cobertura local: 96% das linhas, 94% dos ramos e 99% das funções nos módulos medidos.
+Cobertura local: 96% das linhas, 94% dos ramos e 98% das funções nos módulos medidos.
 
 ## Revisão e retrospetiva
 
