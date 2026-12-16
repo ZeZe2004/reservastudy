@@ -5,6 +5,10 @@ on:
   pull_request:
   workflow_dispatch:
 
+defaults:
+  run:
+    shell: bash
+
 permissions:
   contents: read
 
@@ -12,13 +16,18 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # Imagem do ZAP fixada por digest para a análise DAST ser reprodutível.
+  ZAP_IMAGEM: ghcr.io/zaproxy/zaproxy:stable@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c
+
+# As actions oficiais estão fixadas por SHA (a versão fica no comentário) e já correm em Node 24.
 jobs:
   lint:
     name: Análise estática (ESLint)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -28,7 +37,7 @@ jobs:
         run: |
           mkdir -p reports
           npm run lint -- --output-file reports/eslint.txt || (cat reports/eslint.txt && exit 1)
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: relatorio-eslint
@@ -39,16 +48,17 @@ jobs:
     name: Testes e cobertura
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
+      # Domínio, API com base de dados SQLite temporária, gate de IA e painel.
       # Limiar: todos os testes a passar; cobertura >= 80% linhas e funções, >= 70% ramos.
-      - name: Testes de reservas
+      - name: Testes unitários e de integração
         run: |
           mkdir -p reports
           npm run test:ci | tee reports/testes.log
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: relatorio-testes
@@ -58,9 +68,11 @@ jobs:
     name: Gate de IA (revisão de código)
     runs-on: ubuntu-latest
     needs: [lint, test]
+    # Com o fornecedor indisponível, o gate falha (nunca aprova por omissão) dentro deste limite.
+    timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
       # Limiar e reprodutibilidade definidos em ai-gate/config.json.
@@ -68,37 +80,74 @@ jobs:
         run: node scripts/ai-gate.js
         env:
           AI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: relatorio-ai-gate
           path: reports/ai-gate.json
           if-no-files-found: ignore
 
+  ai-manutenibilidade:
+    name: Code smells e refatoração (IA)
+    runs-on: ubuntu-latest
+    needs: [lint, test]
+    # Relatório consultivo: não bloqueia o deploy.
+    continue-on-error: true
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Code smells e refatorações sugeridas
+        run: node scripts/ai-manutenibilidade.js
+        env:
+          AI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: relatorio-manutenibilidade
+          path: reports/ai-manutenibilidade.json
+          if-no-files-found: ignore
+
   build:
-    name: Build do site
+    name: Build (site e imagem)
     runs-on: ubuntu-latest
     needs: [lint, test]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-      - run: npm run build
-      - uses: actions/upload-artifact@v4
+      - name: Build do site
+        run: npm run build
+      # A mesma imagem segue para o DAST e para o deploy: constrói-se uma vez.
+      - name: Build da imagem Docker
+        run: |
+          docker build --build-arg APP_COMMIT="$GITHUB_SHA" \
+            --label org.opencontainers.image.source="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label org.opencontainers.image.revision="$GITHUB_SHA" \
+            -t "reservastudy:$GITHUB_SHA" .
+          mkdir -p imagem
+          docker save "reservastudy:$GITHUB_SHA" | gzip > imagem/reservastudy.tar.gz
+          ls -lh imagem
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: site
           path: dist/
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          path: dist/
+          name: imagem
+          path: imagem/
+          compression-level: 0
+          retention-days: 7
 
   sast:
     name: SAST (Semgrep + npm audit)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
       # Limiar: nenhuma dependência com vulnerabilidade high ou critical.
@@ -113,7 +162,7 @@ jobs:
       # Limiar: 0 resultados de severidade ERROR.
       - name: Verificar limiar do Semgrep
         run: node scripts/check-semgrep.js reports/semgrep.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: relatorio-sast
@@ -124,52 +173,119 @@ jobs:
     runs-on: ubuntu-latest
     needs: build
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: site
-          path: dist
-      - name: Servir o site
+          name: imagem
+          path: imagem
+      # O ZAP testa a aplicação completa (servidor, API e base de dados) a partir da imagem do build.
+      - name: Arrancar a imagem do build
         run: |
-          python3 -m http.server 8080 --directory dist &
-          for i in $(seq 1 20); do curl -fsS http://localhost:8080/ > /dev/null && break; sleep 1; done
+          gunzip -c imagem/reservastudy.tar.gz | docker load
+          docker run -d --name reservastudy -p 3000:3000 "reservastudy:$GITHUB_SHA"
+          node scripts/verificar-saude.js http://localhost:3000 "$GITHUB_SHA"
       - name: ZAP baseline
         run: |
           mkdir -p reports/zap && cp .zap/rules.tsv reports/zap/ && chmod -R 777 reports/zap
-          docker run --rm --network host -v "$PWD/reports/zap:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable \
-            zap-baseline.py -t http://localhost:8080 -c rules.tsv -J zap.json -r zap.html -I
+          docker run --rm --network host -v "$PWD/reports/zap:/zap/wrk:rw" "$ZAP_IMAGEM" \
+            zap-baseline.py -t http://localhost:3000 -c rules.tsv -J zap.json -r zap.html -I
       # Limiar: 0 alertas de risco alto e 0 regras marcadas como FAIL em .zap/rules.tsv.
       - name: Verificar limiar do ZAP
         run: node scripts/check-zap.js reports/zap/zap.json
-      - uses: actions/upload-artifact@v4
+      - name: Guardar registos da aplicação
+        if: always()
+        run: docker logs reservastudy > reports/zap/aplicacao.log 2>&1 || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: relatorio-dast
           path: reports/zap/
 
   deploy:
-    name: Deploy (GitHub Pages)
+    name: Deploy (imagem no GitHub Container Registry)
     runs-on: ubuntu-latest
     needs: [build, sast, dast, ai-gate]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     permissions:
-      pages: write
-      id-token: write
+      contents: read
+      packages: write
     environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      name: producao
+      url: ${{ github.server_url }}/${{ github.repository }}/pkgs/container/reservastudy
     steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
-      - name: Confirmar versão publicada
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: imagem
+          path: imagem
+      - name: Publicar a imagem testada
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          for i in $(seq 1 12); do
-            if curl -fsS "${{ steps.deployment.outputs.page_url }}version.json" | grep -q "${{ github.sha }}"; then
-              echo "Versão ${{ github.sha }} publicada."; exit 0
-            fi
-            sleep 10
-          done
-          echo "O site publicado não corresponde ao commit ${{ github.sha }}"; exit 1
+          IMAGEM="ghcr.io/${GITHUB_REPOSITORY,,}"
+          echo "IMAGEM=$IMAGEM" >> "$GITHUB_ENV"
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          gunzip -c imagem/reservastudy.tar.gz | docker load
+          docker tag "reservastudy:$GITHUB_SHA" "$IMAGEM:$GITHUB_SHA"
+          docker tag "reservastudy:$GITHUB_SHA" "$IMAGEM:latest"
+          docker push "$IMAGEM:$GITHUB_SHA"
+          docker push "$IMAGEM:latest"
+      # Descarrega do registo e arranca a versão publicada: confirma commit e base de dados.
+      - name: Confirmar a versão publicada
+        run: |
+          docker image rm "$IMAGEM:latest" "$IMAGEM:$GITHUB_SHA" "reservastudy:$GITHUB_SHA"
+          docker pull "$IMAGEM:latest"
+          docker run -d --name producao -p 3000:3000 "$IMAGEM:latest"
+          node scripts/verificar-saude.js http://localhost:3000 "$GITHUB_SHA"
+          {
+            echo "### Deploy"
+            echo "Imagem \`$IMAGEM:$GITHUB_SHA\` publicada como \`latest\` e verificada no registo (versão, commit e base de dados)."
+            echo ""
+            echo "Executar: \`docker run -p 3000:3000 -v reservastudy:/data $IMAGEM:latest\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  observabilidade:
+    name: Painel de observabilidade
+    if: always() && !cancelled()
+    needs: [lint, test, build, sast, dast, ai-gate, ai-manutenibilidade, deploy]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Medir etapas e comparar com o histórico da main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p reports
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
+            | jq '{jobs: [.[].jobs[]]}' > reports/etapas.json
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&status=success&per_page=10" \
+            --jq ".workflow_runs | map(.id | select(. != $GITHUB_RUN_ID)) | .[:8] | .[]" > reports/historico-ids.txt
+          while read -r id; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs?per_page=100" | jq --argjson id "$id" '{id: $id, jobs: .jobs}'
+          done < reports/historico-ids.txt | jq -s '{runs: .}' > reports/historico.json
+          node scripts/painel-ci.js reports/etapas.json "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            reports/historico.json reports/painel.md reports/painel.json
+          cat reports/painel.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Alertas de observabilidade com IA
+        continue-on-error: true
+        timeout-minutes: 8
+        run: node scripts/ai-observabilidade.js reports/painel.json
+        env:
+          AI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: observabilidade
+          path: reports/

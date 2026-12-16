@@ -1,16 +1,20 @@
 {
-  "versao": "1.3.0",
+  "versao": "1.4.0",
   "ferramenta": "Google Gemini API (endpoint compatível com OpenAI)",
   "endpoint": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
   "modelo": "gemini-3.8-flash",
   "parametros": {
     "temperature": 0,
     "top_p": 1,
-    "max_tokens": 4000
+    "max_tokens": 16384,
+    "response_format": { "type": "json_object" }
   },
   "entradas": [
     "src/booking-domain.js",
-    "src/app.js"
+    "src/admin-domain.js",
+    "src/app.js",
+    "server/app.js",
+    "server/store.js"
   ],
   "prompt": "ai-gate/prompt-revisao.md",
   "limiares": {
@@ -33,6 +37,20 @@
       "tests/booking-domain.test.js"
     ]
   },
+  "manutenibilidade": {
+    "prompt": "ai-gate/prompt-manutenibilidade.md",
+    "entradas": [
+      "server/app.js",
+      "src/app.js",
+      "src/admin-domain.js",
+      "src/booking-domain.js"
+    ],
+    "bloqueante": false
+  },
+  "observabilidade": {
+    "prompt": "ai-gate/prompt-observabilidade.md",
+    "bloqueante": false
+  },
   "chave": "variável AI_API_KEY, vinda do secret GEMINI_API_KEY do repositório",
   "nota_seed": "A API do Gemini não documenta o parâmetro seed nas chat completions; a estabilidade depende de temperature 0 e é medida com 2 execuções.",
   "modelo_alternativo": "gemini-3.5-flash-lite",
@@ -47,6 +65,6 @@
       500,
       503
     ],
-    "timeout_segundos": 90
+    "timeout_segundos": 180
   }
 }

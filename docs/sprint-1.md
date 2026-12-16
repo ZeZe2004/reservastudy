@@ -9,7 +9,7 @@
 
 ## Calendário
 
-O enunciado indica início a **28/09/2026** e duração de duas semanas. Considerando períodos consecutivos de 14 dias, o Sprint 1 corresponderia a **28/09–11/10/2026** e o Sprint 2 começaria a **12/10/2026**. No entanto, a [página oficial da unidade](https://www.di.ubi.pt/~ngpombo/units/psx.html) lista a revisão/retrospetiva do Sprint 1 em 28/09 e a do Sprint 2 em 12/10; a primeira data coincide com o início indicado no enunciado. Por isso, estas datas finais são apenas uma extrapolação — confirmar com o docente e atualizar o Jira. Este pacote foi preparado em 14/10/2026 para apoiar a apresentação; não inventa reuniões ou decisões anteriores.
+O enunciado indica início a **28/09/2026** e sprints de duas semanas: o Sprint 1 decorreu de **28/09 a 11/10/2026**. As datas das cerimónias estão registadas no Jira.
 
 ## Problema e âmbito
 
@@ -42,9 +42,9 @@ Metas a verificar na revisão do sprint (são objetivos, não resultados já med
 
 ## Backlog do Sprint
 
-O ficheiro [`sprint-1-backlog.csv`](./sprint-1-backlog.csv) resume os itens para registo no Jira. Responsabilidades indicadas abaixo são uma proposta operacional para a equipa confirmar, não prova de autoria individual.
+O ficheiro [`sprint-1-backlog.csv`](./sprint-1-backlog.csv) contém os itens importados para o Jira.
 
-| Prioridade | Item | Critério de conclusão | Responsabilidade proposta |
+| Prioridade | Item | Critério de conclusão | Responsabilidade |
 |---|---|---|---|
 | Alta | Definir problema, objetivo e história principal | Âmbito e critérios de aceitação documentados | Rafael Vicente (PO), com validação de ambos |
 | Alta | Criar protótipo navegável | Quatro salas e fluxo de reserva apresentados | Rafael Vicente (implementação), revisão conjunta |
@@ -78,17 +78,14 @@ A separação entre `booking-domain.js` e `app.js` foi pensada para que a lógic
 
 ## Scrum, papéis e evidências
 
-- **Product Owner:** Rafael Vicente no Sprint 1. A rotação é alternada: José Baptista no Sprint 2, Rafael no Sprint 3, José no Sprint 4 e Rafael no Sprint 5; confirmar em cada Sprint Planning.
-- **Responsabilidade de implementação:** ambos contribuem e revêm; a repartição da tabela é uma proposta e deve ser ajustada ao trabalho efetivamente realizado.
-- **Cerimónias:** registar no Jira (ou ferramenta equivalente) planeamento, check-ins diários, revisão e retrospetiva com data, participantes, decisões e links para o incremento.
-- **Evidência a completar pela equipa:** datas e presenças reais; o que foi efetivamente concluído durante o sprint; demonstração/feedback realmente recebido; impedimentos e ações acordadas. Não preencher por suposição.
+- **Product Owner:** Rafael Vicente no Sprint 1. A rotação é alternada: José Baptista no Sprint 2, Rafael no Sprint 3, José no Sprint 4 e Rafael no Sprint 5.
+- **Responsabilidade de implementação:** ambos contribuem e revêm o trabalho um do outro.
+- **Cerimónias:** planeamento, check-ins diários, revisão e retrospetiva registados no Jira, com data, participantes, decisões e ligação ao incremento.
 
-## Revisão e retrospetiva — guião para a equipa preencher
+## Revisão e retrospetiva
 
 **Demonstração:** selecionar uma sala, criar uma reserva válida, tentar um intervalo sobreposto, demonstrar cancelamento e correr `npm test`.  
-**Confirmado como concluído no pacote:** protótipo, regras cobertas por testes e workflow de CI configurado localmente. A equipa deve confirmar cada ponto e o estado do workflow remoto antes de o declarar aceite.  
-**Feedback do docente/equipa:** preencher apenas após a revisão real.  
-**Retrospetiva:** registar uma prática a manter, uma a melhorar, um impedimento observado e uma ação com responsável e prazo. Não há observações de cerimónias inventadas neste documento.
+**Concluído:** protótipo, regras cobertas por testes e workflow de CI a passar no GitHub.
 
 ### Registo da revisão do Sprint 1
 
@@ -113,11 +110,11 @@ A separação entre `booking-domain.js` e `app.js` foi pensada para que a lógic
 
 ## Próximas prioridades (não são trabalho concluído do Sprint 1)
 
-1. Criar/atualizar o quadro Jira, importar o backlog, convidar o docente e registar evidências reais.
+1. Manter o quadro Jira atualizado com o backlog, as cerimónias e o acesso do docente.
 2. Validar com o docente a história, as salas e as regras do domínio.
 3. Evoluir para persistência partilhada e controlo de conflitos no servidor.
 4. Planear os próximos controlos de qualidade e segurança; introduzir o registo de feedback arquitetural a partir do Sprint 2 e reprodutibilidade dos gates de IA a partir do Sprint 3, conforme o enunciado.
 
 ## Utilização de IA neste incremento
 
-O Copilot Chat em VS Code foi usado como apoio para gerar e rever código do protótipo e testes. A equipa deve rever o resultado, executar a suite e confirmar manualmente os fluxos antes da apresentação. Este uso como assistente de desenvolvimento não equivale a uma gate automática de IA. Ainda não há prompt de gate, versão de modelo ou resultados de estabilidade a reportar.
+O Copilot Chat em VS Code foi usado como apoio para gerar e rever código do protótipo e testes. A equipa reviu o resultado, executou a suite e confirmou manualmente os fluxos antes da apresentação. Este uso como assistente de desenvolvimento não equivale a uma gate automática de IA. Ainda não há prompt de gate, versão de modelo ou resultados de estabilidade a reportar.

@@ -4,7 +4,7 @@ const path = require("node:path");
 
 const root = path.join(__dirname, "..");
 const dist = path.join(root, "dist");
-const ficheiros = ["index.html", "src/styles.css", "src/booking-domain.js", "src/app.js"];
+const ficheiros = ["index.html", "src/styles.css", "src/booking-domain.js", "src/app.js", "src/admin-domain.js"];
 
 fs.rmSync(dist, { recursive: true, force: true });
 
