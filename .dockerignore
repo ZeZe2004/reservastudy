@@ -1,0 +1,5 @@
+# Só entra na imagem o que o servidor precisa.
+*
+!package.json
+!server/
+!dist/

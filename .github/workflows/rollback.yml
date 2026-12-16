@@ -1,36 +1,52 @@
 name: Rollback
 
-# Volta a publicar uma versão anterior do site (commit ou tag).
+# Volta a pôr em produção (tag latest) a imagem de um commit anterior que já passou no CI/CD.
 on:
   workflow_dispatch:
     inputs:
-      ref:
-        description: Commit ou tag a publicar
+      commit:
+        description: SHA completo (40 caracteres) do commit cuja imagem volta a produção
         required: true
+
+defaults:
+  run:
+    shell: bash
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
+  packages: write
 
 jobs:
   rollback:
-    name: Publicar versão anterior
+    name: Repor imagem anterior
     runs-on: ubuntu-latest
     environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      name: producao
+      url: ${{ github.server_url }}/${{ github.repository }}/pkgs/container/reservastudy
+    env:
+      COMMIT: ${{ inputs.commit }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          ref: ${{ inputs.ref }}
-      - name: Preparar site
+          node-version: 22
+      - name: Validar o commit indicado
         run: |
-          mkdir -p dist
-          cp -r index.html src dist/
-          echo "{\"commit\": \"$(git rev-parse HEAD)\", \"rollback\": true}" > dist/version.json
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist/
-      - id: deployment
-        uses: actions/deploy-pages@v4
+          if [[ ! "$COMMIT" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Indicar o SHA completo do commit (40 caracteres hexadecimais)."
+            exit 1
+          fi
+      - name: Repor a tag latest
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          IMAGEM="ghcr.io/${GITHUB_REPOSITORY,,}"
+          echo "IMAGEM=$IMAGEM" >> "$GITHUB_ENV"
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx imagetools create --tag "$IMAGEM:latest" "$IMAGEM:$COMMIT"
+      - name: Confirmar a versão em produção
+        run: |
+          docker pull "$IMAGEM:latest"
+          docker run -d --name producao -p 3000:3000 "$IMAGEM:latest"
+          node scripts/verificar-saude.js http://localhost:3000 "$COMMIT"
+          echo "### Rollback: \`latest\` aponta para \`$IMAGEM:$COMMIT\` (verificado)." >> "$GITHUB_STEP_SUMMARY"
