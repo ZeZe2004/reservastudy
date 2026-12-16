@@ -69,7 +69,7 @@ async function perguntar(prompt) {
           };
         }
         // Resposta 200 sem conteúdo: trata-se como falha temporária do fornecedor.
-        ultimoErro = `${modelo} respondeu sem conteúdo (fim=${fim})`;
+        ultimoErro = `${modelo} respondeu sem conteúdo (fim=${fim}, tokens=${JSON.stringify(dados.usage || {})})`;
       } else {
         ultimoErro = `${modelo} respondeu ${estado} (${tipo}): ${corpo.slice(0, 300)}`;
         if (!(repetir.includes(estado) || estado === 0)) {
