@@ -22,8 +22,8 @@
 | 1:30–2:30 | `VER_BASE_DE_DADOS.cmd` com a demo aberta. | As reservas acabadas de criar estão na base SQLite; as palavras-passe e as sessões só existem como hash. |
 | 2:30–3:30 | `CORRER_TESTES.cmd`. | 64 testes a passar, incluindo a API real com uma base de dados temporária, e a tabela de cobertura. |
 | 3:30–5:00 | Fazer um `git push` (ver abaixo) e abrir *Actions*. | A execução *CI/CD* aparece logo; os jobs arrancam em paralelo segundo as dependências. |
-| 5:00–6:30 | Abrir uma execução já concluída da `main`: resumo do gate de IA (duas execuções e decisão), code smells sugeridos, DAST e SAST. | A IA aprova ou bloqueia com base em limiares versionados; as sugestões de refatoração não bloqueiam. |
-| 6:30–8:00 | Na mesma execução, o job *Deploy* e o *Painel de observabilidade*. Abrir *Packages*. | A imagem publicada confirma o commit e a base de dados; o painel mostra o gargalo, as anomalias e os alertas da IA. Falar do rollback. |
+| 5:00–6:30 | Abrir a [execução #50](https://github.com/ZeZe2004/reservastudy/actions/runs/49842691227) da `main`: resumo do gate de IA (duas execuções e decisão), code smells sugeridos, DAST e SAST. | A IA aprova ou bloqueia com base em limiares versionados; as sugestões de refatoração não bloqueiam. |
+| 6:30–8:00 | Na mesma execução, o job *Deploy* e o *Painel de observabilidade*; os alertas da IA estão na [execução #48](https://github.com/ZeZe2004/reservastudy/actions/runs/49836259792). Abrir *Packages*. | A imagem publicada confirma o commit e a base de dados; o painel mostra o gargalo, as anomalias e os alertas da IA. Falar do rollback. |
 
 O pipeline completo demora vários minutos (o gate de IA é a etapa mais longa). Na apresentação, mostra-se o arranque ao vivo e os resultados numa execução já concluída.
 
@@ -51,6 +51,8 @@ Num branch que não é a `main` corre tudo exceto o deploy. Sem alterar código:
 
 ## Evidência técnica
 
+- [Execução da entrega com deploy no GHCR](https://github.com/ZeZe2004/reservastudy/actions/runs/49842691227) (#50): todos os gates verdes, imagem publicada e verificada depois de descarregada.
+- [Execução com alertas de IA do painel](https://github.com/ZeZe2004/reservastudy/actions/runs/49836259792) (#48): gargalo do gate de IA, anomalia do DAST e cinco sugestões de refatoração.
 - [Execução de referência com deploy](https://github.com/ZeZe2004/reservastudy/actions/runs/44370821461), commit `c9a796e`: o gate de IA foi a última dependência do deploy durante 81 s ([painel](painel-referencia.md)).
 - [Ensaio de IA bloqueado](https://github.com/ZeZe2004/reservastudy/actions/runs/44365648485): duas decisões APROVADO com 50% de concordância, abaixo dos 80% exigidos, depois de o modelo alternativo responder a erros 503/429. Resultado: REVISAO_HUMANA.
 - [Revisão da política de estabilidade](https://github.com/ZeZe2004/reservastudy/pull/1): diferenças em avisos informativos não bloqueiam; divergência de decisão, modelo diferente ou concordância bloqueante abaixo de 80% exigem revisão humana.

@@ -103,6 +103,7 @@ O modelo, a temperatura, as duas execuções e os limiares de decisão e de conc
 | AF-12 | Gate de IA | O prompt descrevia uma "aplicação estática com localStorage" e o gate só lia dois ficheiros do cliente. | A configuração do gate não acompanhou a mudança de arquitetura (contrato entre o gate e o sistema). | Configuração 1.4.0 com o servidor nas entradas e o prompt atualizado. |
 | AF-13 | DAST | O ZAP analisava um servidor de ficheiros Python, não a aplicação. | O teste dinâmico estava acoplado ao alojamento antigo. | O DAST arranca a imagem do build e analisa o servidor, a API e os cabeçalhos reais. |
 | AF-14 | Gate de IA | Com a configuração 1.4.0, o fornecedor respondeu 200 sem conteúdo e o gate terminou com um erro de programa ([execução #45](https://github.com/ZeZe2004/reservastudy/actions/runs/49833266548)). | O cliente assumia que uma resposta 200 trazia sempre texto: o contrato com o fornecedor não cobria respostas vazias. | A resposta vazia conta como falha temporária (nova tentativa e, se persistir, modelo alternativo); o log regista o motivo de fim e os tokens; 5 testes com a API simulada. |
+| AF-15 | Deploy | Na [execução #49](https://github.com/ZeZe2004/reservastudy/actions/runs/49838726626), a primeira publicação no GHCR deixou a imagem sem tag e o deploy falhou; a versão anterior não foi afetada. | "Construir uma vez e publicar o mesmo artefacto" assume que o ficheiro da imagem guarda tudo o que o registo exige. Causa provável: as atestações de proveniência que o build gera por omissão não sobrevivem ao guardar e carregar a imagem. | Imagem construída sem atestações (`--provenance=false --sbom=false`) e log do deploy com a versão do Docker e o identificador da imagem. A [execução #50](https://github.com/ZeZe2004/reservastudy/actions/runs/49842691227) publicou e verificou a imagem. |
 | AF-2, AF-3, AF-4 | — | Fechados. | — | O servidor envia CSP com `frame-ancestors 'none'`, `nosniff` e `no-store`; as actions estão fixadas por SHA em versões com Node 24; a imagem do ZAP e a base `node:22-slim` estão fixadas por digest. |
 
 ## Testes
@@ -126,7 +127,8 @@ Cobertura local: 96% das linhas, 94% dos ramos e 98% das funções nos módulos 
 |---|---|
 | [#45](https://github.com/ZeZe2004/reservastudy/actions/runs/49833266548) | Primeira execução com o servidor. Lint, testes, SAST, build e DAST passaram; o gate de IA falhou com uma resposta vazia do fornecedor (AF-14) e o deploy não correu. |
 | [#48](https://github.com/ZeZe2004/reservastudy/actions/runs/49836259792) | Tudo verde em 7 min 49 s. Gate de IA APROVADO nas duas execuções (o job só passa com decisão estável). |
-| [Execuções da `main`](https://github.com/ZeZe2004/reservastudy/actions/workflows/ci.yml?query=branch%3Amain) | Incluem o deploy da imagem no GHCR e a verificação depois de a descarregar. |
+| [#49](https://github.com/ZeZe2004/reservastudy/actions/runs/49838726626) | Primeira execução na `main`. Tudo passou até ao deploy, que falhou ao publicar a imagem (AF-15). |
+| [#50](https://github.com/ZeZe2004/reservastudy/actions/runs/49842691227) | Tudo verde em 12 min 55 s, incluindo o deploy: imagem publicada no GHCR como `latest` e com o commit, e verificada depois de descarregada do registo. O gate de IA demorou 7 min 30 s e o deploy esperou 359 s só por ele (77% do tempo até os gates ficarem prontos). Os alertas de IA do painel ficaram indisponíveis por um erro 503 do fornecedor, sem bloquear. |
 
 Na execução #48:
 
