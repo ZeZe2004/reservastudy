@@ -124,7 +124,8 @@ jobs:
       # A mesma imagem segue para o DAST e para o deploy: constrói-se uma vez.
       - name: Build da imagem Docker
         run: |
-          docker build --build-arg APP_COMMIT="$GITHUB_SHA" \
+          # Sem atestações: a imagem guardada no artefacto tem de ser publicável tal como foi testada.
+          docker build --provenance=false --sbom=false --build-arg APP_COMMIT="$GITHUB_SHA" \
             --label org.opencontainers.image.source="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
             --label org.opencontainers.image.revision="$GITHUB_SHA" \
             -t "reservastudy:$GITHUB_SHA" .
@@ -232,6 +233,8 @@ jobs:
           echo "IMAGEM=$IMAGEM" >> "$GITHUB_ENV"
           echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           gunzip -c imagem/reservastudy.tar.gz | docker load
+          docker version --format 'Docker {{.Server.Version}}'
+          docker image inspect "reservastudy:$GITHUB_SHA" --format 'Imagem {{.Id}}'
           docker tag "reservastudy:$GITHUB_SHA" "$IMAGEM:$GITHUB_SHA"
           docker tag "reservastudy:$GITHUB_SHA" "$IMAGEM:latest"
           docker push "$IMAGEM:$GITHUB_SHA"
